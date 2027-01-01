@@ -16,18 +16,28 @@ export const tavilyResults = [
   { title: "Page two", url: "https://two.test/b", content: "Second fact." },
 ];
 
+export const groqText = (content: string) =>
+  `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`;
+export const groqDone = "data: [DONE]\n\n";
+
+interface GroqCall {
+  messages: { role: string; content: string }[];
+}
+
 interface GeminiCall {
   input: string;
   system_instruction: string;
   store: boolean;
 }
 
-/** Replaces fetch with fake Tavily and Gemini servers and records the calls. */
+/** Replaces fetch with fake Tavily, Gemini and Groq servers and records the calls. */
 export function fakeProviders({
   results = tavilyResults as object[],
   searchStatus = 200,
   gemini = geminiThought + geminiText("Hello [1]") + geminiText(" world [2].") + geminiDone,
   geminiStatus = 200,
+  groq = groqText("Groq says ") + groqText("hi.") + groqDone,
+  groqStatus = 200,
   rewrittenQuery = "a standalone query",
   rewriteStatus = 200,
   insights = "{}",
@@ -37,6 +47,7 @@ export function fakeProviders({
   const calls = {
     search: [] as string[],
     gemini: [] as GeminiCall[],
+    groq: [] as GroqCall[],
     rewrites: [] as GeminiCall[],
     insights: [] as GeminiCall[],
   };
@@ -45,6 +56,10 @@ export function fakeProviders({
     if (url.includes("tavily")) {
       calls.search.push(body.query);
       return Response.json({ results }, { status: searchStatus });
+    }
+    if (url.includes("groq")) {
+      calls.groq.push(body);
+      return new Response(groq, { status: groqStatus });
     }
     if (body.system_instruction.startsWith("You add short notes")) {
       calls.insights.push(body);
@@ -57,7 +72,15 @@ export function fakeProviders({
         status: rewriteStatus,
       });
     }
-    await wait;
+    // A cancelled request fails at once, like a real one.
+    await Promise.race([
+      wait,
+      new Promise((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () =>
+          reject(init.signal?.reason)
+        );
+      }),
+    ]);
     const bytes = encoder.encode(gemini);
     return new Response(
       new ReadableStream({
