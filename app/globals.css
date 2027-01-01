@@ -114,3 +114,17 @@
     @apply mx-0.5 inline-flex h-6 min-w-6 items-center justify-center rounded-lg bg-accent px-1.5 align-[1px] text-sm font-bold text-accent-foreground no-underline;
   }
 }
+
+.source-thread {
+  stroke-dasharray: 1.05 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .source-thread {
+    animation: draw-thread 0.45s ease-out;
+  }
+}
+@keyframes draw-thread {
+  from {
+    stroke-dashoffset: 1.05;
+  }
+}

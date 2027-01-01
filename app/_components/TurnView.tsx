@@ -1,10 +1,13 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { readAnswerStream } from "@/lib/readAnswerStream";
 import type { Source } from "@/model/SearchInput";
 import AnswerMarkdown from "./AnswerMarkdown";
+import { type Citation, CitationContext, readClaim } from "./CitationContext";
 import SourceList from "./SourceList";
+import SourcePanel from "./SourcePanel";
+import SourceThread from "./SourceThread";
 
 export interface TurnData {
   id: string;
@@ -76,7 +79,7 @@ export default function TurnView({
         if (!signal.aborted) setError(CONNECTION_ERROR);
       }
     },
-    [searchId, onAnswered]
+    [searchId, onAnswered],
   );
 
   useEffect(() => {
@@ -92,34 +95,98 @@ export default function TurnView({
 
   const isWorking = !isDone && !error;
 
+  const container = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  const [citation, setCitation] = useState<Citation | null>(null);
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
+  const selectedId = citation?.id ?? null;
+  const citations = useMemo(
+    () => ({
+      sources,
+      selectedId,
+      select: (selected: Citation) => {
+        setCitation(selected);
+        setIsSheetOpen(true);
+      },
+    }),
+    [sources, selectedId],
+  );
+
+  useEffect(() => {
+    if (!isDone) return;
+    // Starts with the first citation, to show that the numbers can be opened.
+    const button =
+      container.current?.querySelector<HTMLButtonElement>("[data-citation]");
+    if (!button) return;
+    setCitation({
+      id: button.dataset.citation!,
+      number: Number(button.dataset.number),
+      claim: readClaim(button),
+      button,
+    });
+  }, [isDone]);
+
+  const citedSource = citation && sources[citation.number - 1];
+
   return (
-    <article className="space-y-6 rounded-3xl border bg-card p-5 shadow-soft md:p-8">
-      <h2 className="text-2xl leading-tight font-extrabold tracking-tight text-balance break-words md:text-[2rem]">
-        {turn.question}
-      </h2>
-      {isWorking && !answer && (
-        <p role="status" className="animate-pulse text-muted-foreground motion-reduce:animate-none">
-          {sources.length > 0
-            ? `Reading ${sources.length} sources…`
-            : "Searching the web…"}
-        </p>
-      )}
-      {answer && <AnswerMarkdown answer={answer} sources={sources} />}
-      <SourceList sources={sources} />
-      {error && (
-        <div role="alert" className="space-y-2 text-sm font-medium text-destructive">
-          <p>{error}</p>
-          {canRetry && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void loadAnswer(new AbortController().signal)}
+    <CitationContext value={citations}>
+      <div
+        ref={container}
+        className="relative grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]"
+      >
+        <article className="space-y-6 rounded-3xl border bg-card p-5 shadow-soft md:p-8">
+          <h2 className="text-2xl leading-tight font-extrabold tracking-tight text-balance break-words md:text-[2rem]">
+            {turn.question}
+          </h2>
+          {isWorking && !answer && (
+            <p
+              role="status"
+              className="animate-pulse text-muted-foreground motion-reduce:animate-none"
             >
-              Try again
-            </Button>
+              {sources.length > 0
+                ? `Reading ${sources.length} sources…`
+                : "Searching the web…"}
+            </p>
           )}
-        </div>
-      )}
-    </article>
+          {answer && <AnswerMarkdown answer={answer} />}
+          <SourceList sources={sources} />
+          {error && (
+            <div
+              role="alert"
+              className="space-y-2 text-sm font-medium text-destructive"
+            >
+              <p>{error}</p>
+              {canRetry && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void loadAnswer(new AbortController().signal)}
+                >
+                  Try again
+                </Button>
+              )}
+            </div>
+          )}
+        </article>
+        {citation && citedSource && (
+          <>
+            <aside className="lg:sticky lg:top-6">
+              <SourcePanel
+                citation={citation}
+                source={citedSource}
+                isSheetOpen={isSheetOpen}
+                onClose={() => setIsSheetOpen(false)}
+                panelRef={panel}
+              />
+            </aside>
+            <SourceThread
+              citation={citation}
+              containerRef={container}
+              panelRef={panel}
+            />
+          </>
+        )}
+      </div>
+    </CitationContext>
   );
 }

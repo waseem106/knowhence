@@ -1,8 +1,11 @@
+"use client";
 import { findAndReplace } from "mdast-util-find-and-replace";
+import { memo, type ReactNode, useId } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CITATION } from "@/lib/citations";
-import type { Source } from "@/model/SearchInput";
+import { cn } from "@/lib/utils";
+import { readClaim, useCitations } from "./CitationContext";
 
 const CITATION_LINK = /^#source-(\d+)$/;
 
@@ -24,43 +27,61 @@ function remarkCitations() {
     );
 }
 
-export default function AnswerMarkdown({
-  answer,
-  sources,
+function CitationButton({
+  href,
+  children,
 }: {
-  answer: string;
-  sources: Source[];
+  href?: string;
+  children?: ReactNode;
 }) {
-  const components: Components = {
-    a({ href, children }) {
-      const number = Number(href?.match(CITATION_LINK)?.[1]);
-      const source = sources[number - 1];
-      // Only real sources become links, so a web page can't slip its own in.
-      if (!source) return <>{children}</>;
-      return (
-        <a
-          href={source.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          title={source.title}
-          aria-label={`Source ${number}: ${source.title}`}
-          className="citation"
-        >
-          {number}
-        </a>
-      );
-    },
-  };
+  const id = useId();
+  const { sources, selectedId, select } = useCitations();
+  const number = Number(href?.match(CITATION_LINK)?.[1]);
+  const source = sources[number - 1];
+  // Only real sources can be opened, so a web page can't slip its own link in.
+  if (!source) return <>{children}</>;
 
+  const isSelected = selectedId === id;
+  return (
+    <button
+      type="button"
+      data-citation={id}
+      data-number={number}
+      aria-pressed={isSelected}
+      aria-label={`Source ${number}: ${source.title}`}
+      title={source.title}
+      onClick={({ currentTarget: button }) =>
+        select({ id, number, claim: readClaim(button), button })
+      }
+      className={cn(
+        "citation hover:bg-primary hover:text-primary-foreground",
+        isSelected && "bg-primary text-primary-foreground"
+      )}
+    >
+      {number}
+    </button>
+  );
+}
+
+// Defined once, so streaming more text never replaces the buttons.
+const components: Components = {
+  a: ({ href, children }) => (
+    <CitationButton href={href}>{children}</CitationButton>
+  ),
+};
+const remarkPlugins = [remarkGfm, remarkCitations];
+const disallowedElements = ["img"];
+
+export default memo(function AnswerMarkdown({ answer }: { answer: string }) {
   return (
     <div className="answer">
       <Markdown
-        remarkPlugins={[remarkGfm, remarkCitations]}
-        disallowedElements={["img"]}
+        remarkPlugins={remarkPlugins}
+        disallowedElements={disallowedElements}
         components={components}
       >
         {answer}
       </Markdown>
     </div>
   );
-}
+});
