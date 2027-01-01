@@ -22,17 +22,24 @@ export async function postSearch(body: unknown) {
   return res;
 }
 
-export const requestSearch = (question: string) =>
-  postSearch({ searchInput: question });
+export const requestSearch = (question: string, webSearch?: boolean) =>
+  postSearch({ searchInput: question, webSearch });
 
-export async function createSearch(question = "What is a webhook?") {
-  return (await (await requestSearch(question)).json())._id as string;
+export async function createSearch(
+  question = "What is a webhook?",
+  webSearch?: boolean
+) {
+  return (await (await requestSearch(question, webSearch)).json())
+    ._id as string;
 }
 
 export const requestAnswer = (id: string) => answerRoute(post(), withId(id));
 
-export const requestFollowUp = (id: string, question: string) =>
-  followUpRoute(post({ searchInput: question }), withId(id));
+export const requestFollowUp = (
+  id: string,
+  question: string,
+  webSearch?: boolean
+) => followUpRoute(post({ searchInput: question, webSearch }), withId(id));
 
 export async function readEvents(res: Response) {
   const events: StreamEvent[] = [];
@@ -40,8 +47,11 @@ export async function readEvents(res: Response) {
   return events;
 }
 
-export async function createAnsweredSearch(question?: string) {
-  const id = await createSearch(question);
+export async function createAnsweredSearch(
+  question?: string,
+  webSearch?: boolean
+) {
+  const id = await createSearch(question, webSearch);
   await readEvents(await requestAnswer(id));
   return id;
 }

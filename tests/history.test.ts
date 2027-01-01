@@ -148,7 +148,7 @@ test("deleting as a new visitor deletes nothing", async () => {
 });
 
 test("counts the questions left today", async () => {
-  const left = async () => (await countQuestionsLeft(await getVisitor())).left;
+  const left = async () => (await countQuestionsLeft(await getVisitor(), "web")).left;
   expect(await left()).toBe(20);
   await createSearch();
   expect(await left()).toBe(19);

@@ -31,6 +31,7 @@ test("leaves code and unknown source numbers alone", () => {
   const html = render("Use `items[1]` and [9].");
   expect(html).not.toContain("<button ");
   expect(html).toContain("items[1]");
+  expect(html).toContain("and [9].");
 });
 
 test("never shows links, images or HTML that a web page slipped in", () => {

@@ -66,7 +66,7 @@ test("clearing cookies doesn't get past the network limit", async () => {
     forgetCookies();
     accepted += (await requestSearch("Hi")).status === 201 ? 1 : 0;
   }
-  expect(accepted).toBe(DAILY_LIMITS.network);
+  expect(accepted).toBe(DAILY_LIMITS.web.network);
 
   session.ip = "198.51.100.7";
   forgetCookies();
@@ -80,7 +80,7 @@ test("all guests together can't use up the search plan", async () => {
     session.ip = `198.51.100.${i}`;
     accepted += (await requestSearch("Hi")).status === 201 ? 1 : 0;
   }
-  expect(accepted).toBe(DAILY_LIMITS.allGuests);
+  expect(accepted).toBe(DAILY_LIMITS.web.allGuests);
 
   signIn("alice");
   expect((await requestSearch("Hi")).status).toBe(201);
@@ -88,8 +88,8 @@ test("all guests together can't use up the search plan", async () => {
 
 test("signed-in users have their own, higher limit", async () => {
   signIn("alice");
-  const statuses = await askTimes(DAILY_LIMITS.user + 1);
-  expect(statuses.filter((status) => status === 201)).toHaveLength(DAILY_LIMITS.user);
+  const statuses = await askTimes(DAILY_LIMITS.web.user + 1);
+  expect(statuses.filter((status) => status === 201)).toHaveLength(DAILY_LIMITS.web.user);
   expect(statuses.at(-1)).toBe(429);
   signIn("bob");
   expect((await requestSearch("Hi")).status).toBe(201);

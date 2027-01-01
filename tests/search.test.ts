@@ -39,7 +39,7 @@ test("saves a new user once, on their first search", async () => {
 
 test("creates one user when the first requests arrive together", async () => {
   signIn("alice");
-  const results = await Promise.all(["a", "b", "c", "d"].map(requestSearch));
+  const results = await Promise.all(["a", "b", "c", "d"].map((question) => requestSearch(question)));
   expect(results.map((res) => res.status)).toEqual([201, 201, 201, 201]);
   expect(await User.countDocuments()).toBe(1);
 });
