@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { getVisitor, ownerOf, type Visitor } from "@/lib/visitor";
 import {
+  type Insights,
   SearchInput,
   type SearchInputSchemaI,
   type Source,
@@ -81,6 +82,17 @@ export async function saveAnswer(
       $set: { "turns.$.answer": answer, "turns.$.sources": sources },
       $unset: { "turns.$.startedAt": 1 },
     }
+  );
+}
+
+export async function saveInsights(
+  searchId: mongoose.Types.ObjectId,
+  turnId: mongoose.Types.ObjectId,
+  insights: Insights
+) {
+  await SearchInput.updateOne(
+    { _id: searchId, "turns._id": turnId },
+    { $set: { "turns.$.insights": insights } }
   );
 }
 

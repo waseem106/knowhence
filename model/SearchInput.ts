@@ -6,12 +6,24 @@ export interface Source {
   content: string;
 }
 
+/** Notes shown next to an answer. Everything in them was found in a source. */
+export interface Insights {
+  facts: { label: string; value: string }[];
+  disagreement: {
+    topic: string;
+    /** `source` counts from 1, like the citations. */
+    claims: { value: string; source: number }[];
+  } | null;
+  nextQuestions: string[];
+}
+
 /** One question and its answer. Only the last turn of a search can be unanswered. */
 export interface Turn {
   _id: mongoose.Types.ObjectId;
   question: string;
   answer?: string;
   sources: Source[];
+  insights?: Insights;
   /** Set while an answer is being written, so it is never generated twice. */
   startedAt?: Date;
   attempts: number;
@@ -41,6 +53,7 @@ const turnSchema = new Schema<Turn>({
   question: { type: String, required: true },
   answer: String,
   sources: { type: [sourceSchema], default: [] },
+  insights: { type: Schema.Types.Mixed },
   startedAt: Date,
   attempts: { type: Number, default: 0 },
 });

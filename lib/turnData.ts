@@ -12,5 +12,6 @@ export function toTurnData(turn: Turn): TurnData {
       url,
       content,
     })),
+    insights: turn.insights ?? null,
   };
 }

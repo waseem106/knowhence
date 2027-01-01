@@ -1,17 +1,20 @@
 import { after, NextResponse } from "next/server";
 import { answerQuestion, answersAreConfigured } from "@/lib/answer";
+import { createInsights } from "@/lib/insights";
 import {
   claimUnansweredTurn,
   getOwnSearch,
   releaseTurn,
   saveAnswer,
+  saveInsights,
 } from "@/lib/searches";
 import { toTurnData } from "@/lib/turnData";
 import { getVisitor } from "@/lib/visitor";
 import type { Source } from "@/model/SearchInput";
 
 export const maxDuration = 60;
-const ANSWER_TIMEOUT_MS = 50_000;
+const ANSWER_TIMEOUT_MS = 45_000;
+const INSIGHTS_TIMEOUT_MS = 10_000;
 
 const claimErrors = {
   busy: { status: 409, error: "This answer is still being written" },
@@ -21,7 +24,10 @@ const claimErrors = {
   },
 };
 
-/** Streams the answer as JSON lines: sources, text pieces, then done or error. */
+/**
+ * Streams the answer as JSON lines: sources, text pieces, then done or error.
+ * Extra notes may follow once the answer is done.
+ */
 export async function POST(
   _req: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -63,6 +69,7 @@ export async function POST(
   const work = (async () => {
     let answer = "";
     let sources: Source[] = [];
+    let isSaved = false;
     try {
       const signal = AbortSignal.timeout(ANSWER_TIMEOUT_MS);
       for await (const event of answerQuestion(
@@ -76,8 +83,25 @@ export async function POST(
       }
       if (!answer.trim()) throw new Error("The answer was empty");
       await saveAnswer(search._id, turn._id, answer, sources);
+      isSaved = true;
       void send({ type: "done" });
+
+      if (sources.length > 0) {
+        const insights = await createInsights(
+          turn.question,
+          answer,
+          sources,
+          AbortSignal.timeout(INSIGHTS_TIMEOUT_MS)
+        );
+        await saveInsights(search._id, turn._id, insights);
+        void send({ type: "insights", insights });
+      }
     } catch (error) {
+      if (isSaved) {
+        // The reader has the answer, so missing notes are not worth an error.
+        console.error("Failed to add notes to an answer", error);
+        return;
+      }
       console.error("Failed to answer", error);
       await releaseTurn(search._id, turn._id).catch(() => {});
       void send({

@@ -1,8 +1,10 @@
 import type { AnswerEvent } from "@/lib/answer";
+import type { Insights } from "@/model/SearchInput";
 
 export type StreamEvent =
   | AnswerEvent
   | { type: "done" }
+  | { type: "insights"; insights: Insights }
   | { type: "error"; error: string };
 
 /** Reads JSON lines from a response, however the network splits them. */
