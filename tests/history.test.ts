@@ -1,5 +1,8 @@
 import { beforeEach, expect, test, vi } from "vitest";
+import { DELETE as deleteRoute } from "@/app/api/searches/route";
+import { countQuestionsLeft } from "@/lib/rateLimit";
 import { listOwnSearches } from "@/lib/searches";
+import { getVisitor } from "@/lib/visitor";
 import { SearchInput } from "@/model/SearchInput";
 import { fakeProviders } from "./providers";
 import {
@@ -100,8 +103,57 @@ test("the history is split into pages", async () => {
   await SearchInput.insertMany(
     Array.from({ length: 20 }, (_, i) => ({ searchInput: `Old ${i}`, user }))
   );
-  const [one, two, three] = await Promise.all([1, 2, 3].map(listOwnSearches));
+  const [one, two, three] = await Promise.all(
+    [1, 2, 3].map((page) => listOwnSearches(page))
+  );
   expect([one.searches.length, one.hasMore]).toEqual([20, true]);
   expect([two.searches.length, two.hasMore]).toEqual([1, false]);
   expect([three.searches.length, three.hasMore]).toEqual([0, false]);
+});
+
+test("history search finds follow-ups and treats signs as plain text", async () => {
+  fakeProviders();
+  const id = await createAnsweredSearch("What is C++ (the language)?");
+  await requestFollowUp(id, "Who made it?");
+  await createSearch("Cats");
+  signIn("bob");
+  await createSearch("Bob's C++ question");
+
+  signIn("alice");
+  const find = async (query: string) =>
+    (await listOwnSearches(1, query)).searches.map(({ title }) => title);
+  expect(await find("c++ (THE")).toEqual(["What is C++ (the language)?"]);
+  expect(await find("who made")).toEqual(["What is C++ (the language)?"]);
+  expect(await find(".*")).toEqual([]);
+});
+
+test("deleting a history leaves everyone else's alone", async () => {
+  await createSearch("Alice's");
+  signIn("bob");
+  await createSearch("Bob's");
+  signIn(null);
+  await createSearch("A guest's");
+
+  signIn("alice");
+  // The guest's search moves to Alice first, because it is the same browser.
+  expect((await deleteRoute()).status).toBe(200);
+  expect((await SearchInput.find()).map((search) => search.searchInput)).toEqual(["Bob's"]);
+});
+
+test("deleting as a new visitor deletes nothing", async () => {
+  await createSearch("Alice's");
+  signIn(null);
+  expect((await deleteRoute()).status).toBe(200);
+  expect(await SearchInput.countDocuments()).toBe(1);
+});
+
+test("counts the questions left today", async () => {
+  const left = async () => (await countQuestionsLeft(await getVisitor())).left;
+  expect(await left()).toBe(20);
+  await createSearch();
+  expect(await left()).toBe(19);
+  signIn(null);
+  expect(await left()).toBe(3);
+  await createSearch();
+  expect(await left()).toBe(2);
 });
