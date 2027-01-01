@@ -1,3 +1,6 @@
+import type { TextRequest } from "@/lib/models";
+import { readServerSentEvents } from "@/lib/sse";
+
 const API_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
 // Bigger models are often overloaded on the free tier and take 15 seconds or
 // more to start. This one starts within about two. GEMINI_MODEL overrides it.
@@ -9,30 +12,12 @@ interface StreamEvent {
   error?: { message?: string; code?: string };
 }
 
-/** Yields the data of each server-sent event, however the chunks are split. */
-async function* readServerSentEvents(body: ReadableStream<Uint8Array>) {
-  const decoder = new TextDecoder();
-  let buffer = "";
-  for await (const chunk of body as unknown as AsyncIterable<Uint8Array>) {
-    buffer += decoder.decode(chunk, { stream: true });
-    const lines = buffer.split(/\r?\n/);
-    buffer = lines.pop() ?? "";
-    for (const line of lines) {
-      if (line.startsWith("data:")) yield line.slice(5).trim();
-    }
-  }
-}
-
 /** Streams the text Gemini writes. Throws if the answer is cut off. */
-export async function* streamText({
+export async function* streamGemini({
   system,
   input,
   signal,
-}: {
-  system: string;
-  input: string;
-  signal: AbortSignal;
-}): AsyncGenerator<string> {
+}: TextRequest): AsyncGenerator<string> {
   const res = await fetch(API_URL, {
     method: "POST",
     headers: {

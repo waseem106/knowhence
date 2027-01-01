@@ -1,9 +1,11 @@
 import { z } from "zod";
-import { streamText } from "@/lib/gemini";
+import { streamText } from "@/lib/models";
 import type { Insights, Source } from "@/model/SearchInput";
 
 const MAX_FACTS = 4;
 const MAX_NEXT_QUESTIONS = 3;
+/** The notes have 10 seconds in total, so a backup needs time as well. */
+const FIRST_TEXT_TIMEOUT_MS = 4_000;
 
 const PROMPT = `You add short notes to an answer. Use only the numbered sources. Reply with one JSON object and nothing else:
 {
@@ -105,7 +107,12 @@ export async function createInsights(
     question,
     answer,
   });
-  for await (const text of streamText({ system: PROMPT, input, signal })) {
+  for await (const text of streamText({
+    system: PROMPT,
+    input,
+    signal,
+    firstTextTimeout: FIRST_TEXT_TIMEOUT_MS,
+  })) {
     json += text;
   }
   return checkInsights(json, sources);

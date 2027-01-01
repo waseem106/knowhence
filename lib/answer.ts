@@ -1,5 +1,5 @@
 import { CITATION } from "@/lib/citations";
-import { streamText } from "@/lib/gemini";
+import { modelsAreConfigured, streamText } from "@/lib/models";
 import { searchWeb } from "@/lib/webSearch";
 import type { Source, Turn } from "@/model/SearchInput";
 
@@ -11,6 +11,7 @@ export type AnswerEvent =
 const MAX_HISTORY_TURNS = 3;
 const MAX_HISTORY_ANSWER_LENGTH = 1500;
 const MAX_QUERY_LENGTH = 300;
+const QUERY_TIMEOUT_MS = 4_000;
 
 const NO_RESULTS =
   "I couldn't find any web pages about this. Try asking it in a different way.";
@@ -51,7 +52,12 @@ async function createSearchQuery(
   try {
     let query = "";
     const input = JSON.stringify({ history, question });
-    for await (const text of streamText({ system: QUERY_PROMPT, input, signal })) {
+    for await (const text of streamText({
+      system: QUERY_PROMPT,
+      input,
+      signal,
+      firstTextTimeout: QUERY_TIMEOUT_MS,
+    })) {
       query += text;
     }
     return query.trim().slice(0, MAX_QUERY_LENGTH) || question;
@@ -63,7 +69,7 @@ async function createSearchQuery(
 }
 
 export function answersAreConfigured() {
-  return !!process.env.GEMINI_API_KEY && !!process.env.TAVILY_API_KEY;
+  return modelsAreConfigured() && !!process.env.TAVILY_API_KEY;
 }
 
 /** Searches the web, then writes an answer that cites what it found. */
