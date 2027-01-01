@@ -1,5 +1,7 @@
 const API_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
-const DEFAULT_MODEL = "gemini-helium";
+// Bigger models are often overloaded on the free tier and take 15 seconds or
+// more to start. This one starts within about two. GEMINI_MODEL overrides it.
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 
 interface StreamEvent {
   event_type?: string;
