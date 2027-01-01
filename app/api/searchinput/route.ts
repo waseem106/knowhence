@@ -25,6 +25,7 @@ export async function POST(req: Request) {
     const search = await SearchInput.create({
       searchInput: body.data.searchInput,
       user: user._id,
+      turns: [{ question: body.data.searchInput }],
     });
     return NextResponse.json({ _id: search._id }, { status: 201 });
   } catch (error) {

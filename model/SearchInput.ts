@@ -1,25 +1,57 @@
-import mongoose, { Document, Schema } from "mongoose";
+import mongoose, { Schema } from "mongoose";
 
-
-export interface SearchInputSchemaI extends Document{
-    searchInput:string,
-    user:mongoose.Types.ObjectId,
-    createdAt?:Date,
-    updatedAt?:Date
+export interface Source {
+  title: string;
+  url: string;
+  content: string;
 }
 
-const searchInputSchema:Schema<SearchInputSchemaI>=new mongoose.Schema({
-    searchInput:{
-        type:String,
-        default:null
-    },
-    user:{
-        type:mongoose.Schema.Types.ObjectId,
-        ref:'User'
-    }
-     
-},{timestamps:true})
+/** One question and its answer. Only the last turn of a search can be unanswered. */
+export interface Turn {
+  _id: mongoose.Types.ObjectId;
+  question: string;
+  answer?: string;
+  sources: Source[];
+  /** Set while an answer is being written, so it is never generated twice. */
+  startedAt?: Date;
+  attempts: number;
+}
 
+export interface SearchInputSchemaI {
+  /** The first question, used as the title. */
+  searchInput: string;
+  user: mongoose.Types.ObjectId;
+  turns: Turn[];
+  createdAt: Date;
+  updatedAt: Date;
+}
 
+const sourceSchema = new Schema<Source>(
+  {
+    title: { type: String, required: true },
+    url: { type: String, required: true },
+    content: { type: String, default: "" },
+  },
+  { _id: false }
+);
 
-export const SearchInput= mongoose.models.SearchInput as mongoose.Model<SearchInputSchemaI> ||  mongoose.model<SearchInputSchemaI>('SearchInput',searchInputSchema)
+const turnSchema = new Schema<Turn>({
+  question: { type: String, required: true },
+  answer: String,
+  sources: { type: [sourceSchema], default: [] },
+  startedAt: Date,
+  attempts: { type: Number, default: 0 },
+});
+
+const searchInputSchema = new Schema<SearchInputSchemaI>(
+  {
+    searchInput: { type: String, default: null },
+    user: { type: Schema.Types.ObjectId, ref: "User" },
+    turns: { type: [turnSchema], default: [] },
+  },
+  { timestamps: true }
+);
+
+export const SearchInput =
+  (mongoose.models.SearchInput as mongoose.Model<SearchInputSchemaI>) ||
+  mongoose.model<SearchInputSchemaI>("SearchInput", searchInputSchema);
