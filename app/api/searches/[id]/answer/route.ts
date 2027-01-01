@@ -7,6 +7,7 @@ import {
   saveAnswer,
 } from "@/lib/searches";
 import { toTurnData } from "@/lib/turnData";
+import { getVisitor } from "@/lib/visitor";
 import type { Source } from "@/model/SearchInput";
 
 export const maxDuration = 60;
@@ -25,7 +26,8 @@ export async function POST(
   _req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const search = await getOwnSearch((await params).id);
+  const visitor = await getVisitor();
+  const search = visitor && (await getOwnSearch((await params).id, visitor));
   if (!search) {
     return NextResponse.json({ error: "Search not found" }, { status: 404 });
   }

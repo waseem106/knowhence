@@ -1,7 +1,9 @@
+import { auth } from "@clerk/nextjs/server";
 import { notFound } from "next/navigation";
 import SearchThread from "@/app/_components/SearchThread";
 import { getOwnSearch } from "@/lib/searches";
 import { toTurnData } from "@/lib/turnData";
+import { getVisitor } from "@/lib/visitor";
 
 export default async function SearchResultPage({
   params,
@@ -9,8 +11,14 @@ export default async function SearchResultPage({
   params: Promise<{ libid: string }>;
 }) {
   const { libid } = await params;
-  const search = await getOwnSearch(libid);
-  if (!search) notFound();
+  const visitor = await getVisitor();
+  const search = visitor && (await getOwnSearch(libid, visitor));
+  if (!search) {
+    // It may be theirs once they sign in.
+    const { userId, redirectToSignIn } = await auth();
+    if (!userId) return redirectToSignIn();
+    notFound();
+  }
 
   return (
     <SearchThread

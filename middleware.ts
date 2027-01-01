@@ -4,7 +4,9 @@ const isPublicRoute = createRouteMatcher([
   '/sign-in(.*)',
   '/sign-up(.*)',
   '/',
-  // API routes check the session themselves so they can answer 401 as JSON.
+  // Guests can open their own searches. The page checks who owns them.
+  '/search(.*)',
+  // API routes check the visitor themselves so they can answer with JSON.
   '/api(.*)',
 ])
 

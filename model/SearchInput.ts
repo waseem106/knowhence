@@ -20,7 +20,9 @@ export interface Turn {
 export interface SearchInputSchemaI {
   /** The first question, used as the title. */
   searchInput: string;
-  user: mongoose.Types.ObjectId;
+  /** Every search belongs to either a user or a guest. */
+  user?: mongoose.Types.ObjectId;
+  guestId?: string;
   turns: Turn[];
   createdAt: Date;
   updatedAt: Date;
@@ -47,6 +49,7 @@ const searchInputSchema = new Schema<SearchInputSchemaI>(
   {
     searchInput: { type: String, default: null },
     user: { type: Schema.Types.ObjectId, ref: "User" },
+    guestId: { type: String, index: true, sparse: true },
     turns: { type: [turnSchema], default: [] },
   },
   { timestamps: true }

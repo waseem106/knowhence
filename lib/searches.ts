@@ -1,6 +1,11 @@
 import mongoose from "mongoose";
-import { getCurrentDbUser } from "@/lib/currentDbUser";
-import { SearchInput, type Source, type Turn } from "@/model/SearchInput";
+import { getVisitor, ownerOf, type Visitor } from "@/lib/visitor";
+import {
+  SearchInput,
+  type SearchInputSchemaI,
+  type Source,
+  type Turn,
+} from "@/model/SearchInput";
 
 const MAX_ATTEMPTS = 3;
 const MAX_TURNS = 20;
@@ -8,14 +13,11 @@ const LIBRARY_PAGE_SIZE = 20;
 /** Longer than a request can run, so only abandoned work is picked up again. */
 const CLAIM_EXPIRES_MS = 90_000;
 
-/** Returns a search only if it belongs to the signed-in user, otherwise null. */
-export async function getOwnSearch(id: string) {
+/** Returns a search only if it belongs to this visitor, otherwise null. */
+export async function getOwnSearch(id: string, visitor: Visitor) {
   if (!mongoose.isObjectIdOrHexString(id)) return null;
 
-  const user = await getCurrentDbUser();
-  if (!user) return null;
-
-  const search = await SearchInput.findOne({ _id: id, user: user._id });
+  const search = await SearchInput.findOne({ _id: id, ...ownerOf(visitor) });
   if (search && search.turns.length === 0) {
     // Searches saved before answers existed only have a title.
     return SearchInput.findOneAndUpdate(
@@ -93,6 +95,10 @@ export async function releaseTurn(
   );
 }
 
+export function canAddTurn(search: Pick<SearchInputSchemaI, "turns">) {
+  return search.turns.length < MAX_TURNS && !!search.turns.at(-1)?.answer;
+}
+
 /**
  * Adds a follow-up question. Returns null while the last question has no
  * answer yet, or when the search has reached its limit.
@@ -115,10 +121,10 @@ export async function addTurn(
 
 /** One page of the signed-in user's searches, most recent first. */
 export async function listOwnSearches(page: number) {
-  const user = await getCurrentDbUser();
-  if (!user) return { searches: [], hasMore: false };
+  const visitor = await getVisitor();
+  if (!visitor?.user) return { searches: [], hasMore: false };
 
-  const found = await SearchInput.find({ user: user._id })
+  const found = await SearchInput.find(ownerOf(visitor))
     .select("searchInput updatedAt turns._id")
     .sort({ updatedAt: -1, _id: -1 })
     .skip((page - 1) * LIBRARY_PAGE_SIZE)
