@@ -1,6 +1,7 @@
 import mongoose, { Document, Schema } from "mongoose";
 
 export interface UserModelI extends Document {
+  clerkId?: string;
   name: string;
   email: string;
   credits: number;
@@ -11,6 +12,11 @@ export interface UserModelI extends Document {
 
 const UserModel: Schema<UserModelI> = new mongoose.Schema(
   {
+    clerkId: {
+      type: String,
+      unique: true,
+      sparse: true,
+    },
     name: {
       type: String,
       trim: true,
