@@ -1,9 +1,20 @@
 "use client";
+import { SignUpButton } from "@clerk/nextjs";
 import { ArrowRight } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 const FALLBACK_ERROR = "Your question could not be sent. Please try again.";
+
+class QuestionError extends Error {
+  constructor(
+    message: string,
+    readonly code?: string
+  ) {
+    super(message);
+  }
+}
 
 export default function QuestionForm({
   placeholder,
@@ -11,23 +22,26 @@ export default function QuestionForm({
   autoFocus,
 }: {
   placeholder: string;
-  /** Sends the question. Throw an Error to show its message under the form. */
+  /** Sends the question with postQuestion, whose errors are shown here. */
   onAsk: (question: string) => Promise<void>;
   autoFocus?: boolean;
 }) {
   const [question, setQuestion] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
+  const [error, setError] = useState<QuestionError | null>(null);
+  const path = usePathname();
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (!question.trim() || isSubmitting) return;
     setIsSubmitting(true);
-    setErrorMessage("");
+    setError(null);
     try {
       await onAsk(question);
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : FALLBACK_ERROR);
+      setError(
+        error instanceof QuestionError ? error : new QuestionError(FALLBACK_ERROR)
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -57,10 +71,18 @@ export default function QuestionForm({
           <ArrowRight />
         </Button>
       </form>
-      {errorMessage && (
-        <p role="alert" className="mt-2 text-center text-sm text-red-600">
-          {errorMessage}
-        </p>
+      {error && (
+        <div
+          role="alert"
+          className="mt-2 flex flex-wrap items-center justify-center gap-3 text-sm text-red-600"
+        >
+          <p>{error.message}</p>
+          {error.code === "guest_limit" && (
+            <SignUpButton mode="modal" forceRedirectUrl={path}>
+              <Button size="sm">Sign up free</Button>
+            </SignUpButton>
+          )}
+        </div>
       )}
     </div>
   );
@@ -74,6 +96,8 @@ export async function postQuestion<T>(url: string, question: string) {
     headers: { "Content-Type": "application/json" },
   }).catch(() => null);
   const data = await res?.json().catch(() => null);
-  if (!res?.ok || !data) throw new Error(data?.error ?? FALLBACK_ERROR);
+  if (!res?.ok || !data) {
+    throw new QuestionError(data?.error ?? FALLBACK_ERROR, data?.code);
+  }
   return data as T;
 }

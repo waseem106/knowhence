@@ -1,21 +1,15 @@
 "use client";
-import { useClerk, useUser } from "@clerk/nextjs";
+import { useUser } from "@clerk/nextjs";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import logo from "@/public/logo.png";
 import QuestionForm, { postQuestion } from "./QuestionForm";
 
-function ChatInputBox() {
+function ChatInputBox({ freeQuestions }: { freeQuestions: number }) {
   const router = useRouter();
-  const { isSignedIn } = useUser();
-  const { openSignIn } = useClerk();
+  const { isLoaded, isSignedIn } = useUser();
 
   const onAsk = async (question: string) => {
-    if (!isSignedIn) {
-      // A modal keeps the typed question on the page behind it.
-      openSignIn();
-      return;
-    }
     const { _id } = await postQuestion<{ _id: string }>(
       "/api/searchinput",
       question
@@ -29,6 +23,12 @@ function ChatInputBox() {
         <Image src={logo} alt="Perplexity" fill priority />
       </header>
       <QuestionForm placeholder="Ask anything" onAsk={onAsk} autoFocus />
+      {/* Keeps its height while loading so the page doesn't jump. */}
+      <p className="min-h-5 text-sm text-gray-500">
+        {isLoaded &&
+          !isSignedIn &&
+          `Try ${freeQuestions} questions a day for free, no account needed.`}
+      </p>
     </div>
   );
 }
