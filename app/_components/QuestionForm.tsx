@@ -1,10 +1,17 @@
 "use client";
 import { SignUpButton } from "@clerk/nextjs";
-import { ArrowRight, Search } from "lucide-react";
+import { ArrowRight, Globe } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { type FormEvent, type RefObject, useState } from "react";
+import {
+  type FormEvent,
+  type Ref,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { saveWebSearch, useWebSearch } from "@/lib/webSearchPreference";
 
 const FALLBACK_ERROR = "Your question could not be sent. Please try again.";
 
@@ -17,35 +24,40 @@ class QuestionError extends Error {
   }
 }
 
+export interface QuestionFormHandle {
+  /** Asks a question for the reader. Uses the web search switch by default. */
+  ask: (question: string, webSearch?: boolean) => void;
+}
+
 export default function QuestionForm({
   placeholder,
-  value: question,
-  onChange,
   onAsk,
   autoFocus,
   large,
-  formRef,
+  ref,
 }: {
   placeholder: string;
-  value: string;
-  onChange: (question: string) => void;
   /** Sends the question with postQuestion, whose errors are shown here. */
-  onAsk: (question: string) => Promise<void>;
+  onAsk: (question: string, webSearch: boolean) => Promise<void>;
   autoFocus?: boolean;
   large?: boolean;
-  formRef?: RefObject<HTMLFormElement | null>;
+  ref?: Ref<QuestionFormHandle>;
 }) {
+  const [question, setQuestion] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<QuestionError | null>(null);
+  const webSearch = useWebSearch();
+  const input = useRef<HTMLInputElement>(null);
   const path = usePathname();
 
-  const onSubmit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!question.trim() || isSubmitting) return;
+  const ask = async (text: string, useWeb = webSearch) => {
+    if (!text.trim() || isSubmitting) return;
+    // Stays in the box, so nothing is lost if it can't be sent.
+    setQuestion(text);
     setIsSubmitting(true);
     setError(null);
     try {
-      await onAsk(question);
+      await onAsk(text, useWeb);
     } catch (error) {
       setError(
         error instanceof QuestionError ? error : new QuestionError(FALLBACK_ERROR)
@@ -55,21 +67,29 @@ export default function QuestionForm({
     }
   };
 
+  useImperativeHandle(ref, () => ({
+    ask: (text, useWeb) => void ask(text, useWeb),
+  }));
+
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    void ask(question);
+  };
+
   return (
     <div className="w-full">
       <form
-        ref={formRef}
         onSubmit={onSubmit}
         className={cn(
-          "flex w-full items-center gap-3 rounded-full border bg-card shadow-soft focus-within:border-primary",
+          "flex w-full items-center gap-2 rounded-full border bg-card shadow-soft focus-within:border-primary md:gap-3",
           large ? "p-2 pl-5 md:p-2.5 md:pl-7" : "p-1.5 pl-5"
         )}
       >
-        <Search aria-hidden className="size-5 shrink-0 text-accent-foreground" />
         <input
+          ref={input}
           type="text"
           value={question}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) => setQuestion(event.target.value)}
           placeholder={placeholder}
           aria-label="Your question"
           maxLength={2000}
@@ -79,6 +99,29 @@ export default function QuestionForm({
             large && "md:h-13 md:text-lg"
           )}
         />
+        <button
+          type="button"
+          aria-pressed={webSearch}
+          aria-label="Web search"
+          title={
+            webSearch
+              ? "Web search is on: answers show their sources"
+              : "Web search is off: the AI answers from what it knows"
+          }
+          onClick={() => {
+            saveWebSearch(!webSearch);
+            input.current?.focus();
+          }}
+          className={cn(
+            "flex h-11 shrink-0 items-center justify-center gap-2 rounded-full border px-3 text-sm font-semibold max-sm:w-11 max-sm:px-0",
+            webSearch
+              ? "border-primary bg-accent text-accent-foreground"
+              : "text-muted-foreground hover:border-primary"
+          )}
+        >
+          <Globe aria-hidden className="size-4.5" />
+          <span className="max-sm:hidden">Web search</span>
+        </button>
         <button
           type="submit"
           disabled={isSubmitting || !question.trim()}
@@ -94,7 +137,7 @@ export default function QuestionForm({
       {error && (
         <div
           role="alert"
-          className="mt-2 flex flex-wrap items-center justify-center gap-3 text-sm font-medium text-destructive"
+          className="mx-auto mt-2 flex w-fit flex-wrap items-center justify-center gap-3 rounded-2xl bg-background px-3 py-1 text-center text-sm font-medium text-destructive"
         >
           <p>{error.message}</p>
           {error.code === "guest_limit" && (
@@ -109,10 +152,14 @@ export default function QuestionForm({
 }
 
 /** Posts a question and returns the reply, or throws a message to show. */
-export async function postQuestion<T>(url: string, question: string) {
+export async function postQuestion<T>(
+  url: string,
+  question: string,
+  webSearch: boolean
+) {
   const res = await fetch(url, {
     method: "POST",
-    body: JSON.stringify({ searchInput: question }),
+    body: JSON.stringify({ searchInput: question, webSearch }),
     headers: { "Content-Type": "application/json" },
   }).catch(() => null);
   const data = await res?.json().catch(() => null);

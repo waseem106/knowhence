@@ -1,8 +1,7 @@
 "use client";
 import { useUser } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { useRef } from "react";
 import {
   DocumentsPicture,
   ReactPicture,
@@ -10,7 +9,10 @@ import {
   WebhookPicture,
 } from "./Illustrations";
 import Logo from "./Logo";
-import QuestionForm, { postQuestion } from "./QuestionForm";
+import QuestionForm, {
+  postQuestion,
+  type QuestionFormHandle,
+} from "./QuestionForm";
 
 const suggestions = [
   { question: "How do webhooks work?", Picture: WebhookPicture },
@@ -22,25 +24,19 @@ const suggestions = [
 export default function HomeSearch({
   freeQuestions,
 }: {
-  freeQuestions: number;
+  freeQuestions: { web: number; direct: number };
 }) {
   const router = useRouter();
   const { isLoaded, isSignedIn } = useUser();
-  const [question, setQuestion] = useState("");
-  const form = useRef<HTMLFormElement>(null);
+  const form = useRef<QuestionFormHandle>(null);
 
-  const onAsk = async (text: string) => {
+  const onAsk = async (question: string, webSearch: boolean) => {
     const { _id } = await postQuestion<{ _id: string }>(
       "/api/searchinput",
-      text
+      question,
+      webSearch
     );
     router.push("/search/" + _id);
-  };
-
-  const askSuggestion = (text: string) => {
-    // The form sends what is in the box, so that has to be updated first.
-    flushSync(() => setQuestion(text));
-    form.current?.requestSubmit();
   };
 
   return (
@@ -56,19 +52,17 @@ export default function HomeSearch({
       <div className="w-full max-w-3xl">
         <QuestionForm
           placeholder="Ask anything"
-          value={question}
-          onChange={setQuestion}
           onAsk={onAsk}
           autoFocus
           large
-          formRef={form}
+          ref={form}
         />
       </div>
       {/* Keeps its height while loading so the page doesn't jump. */}
-      <p className="-mt-2 min-h-5 text-sm text-muted-foreground">
+      <p className="-mt-2 min-h-5 text-center text-sm text-muted-foreground">
         {isLoaded &&
           !isSignedIn &&
-          `${freeQuestions} free questions a day, no account needed`}
+          `No account needed: ${freeQuestions.web} web searches and ${freeQuestions.direct} direct questions a day`}
       </p>
       <section className="w-full md:mt-6">
         <h2 className="mb-4 text-xl font-bold tracking-tight">
@@ -79,7 +73,7 @@ export default function HomeSearch({
             <li key={text} className="flex">
               <button
                 type="button"
-                onClick={() => askSuggestion(text)}
+                onClick={() => form.current?.ask(text)}
                 className="flex w-full flex-col overflow-hidden rounded-2xl border bg-card text-left shadow-soft transition-transform hover:-translate-y-1 motion-reduce:transition-none"
               >
                 <Picture />

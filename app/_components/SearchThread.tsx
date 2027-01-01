@@ -1,7 +1,9 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
-import QuestionForm, { postQuestion } from "./QuestionForm";
+import QuestionForm, {
+  postQuestion,
+  type QuestionFormHandle,
+} from "./QuestionForm";
 import TurnView, { type TurnData } from "./TurnView";
 
 /** A search with its follow-up questions. */
@@ -12,7 +14,6 @@ export default function SearchThread({
   searchId: string;
   initialTurns: TurnData[];
 }) {
-  const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState(initialTurns);
   const [isAnswered, setIsAnswered] = useState(
     initialTurns.at(-1)?.answer !== null,
@@ -26,22 +27,20 @@ export default function SearchThread({
     }
   }, [turns.length, initialTurns.length]);
 
-  const onAsk = async (text: string) => {
+  const onAsk = async (question: string, webSearch: boolean) => {
     const turn = await postQuestion<TurnData>(
       `/api/searches/${searchId}/turns`,
-      text,
+      question,
+      webSearch,
     );
-    setQuestion("");
+    // This also replaces the form with an empty one after the next answer.
     setIsAnswered(false);
     setTurns((current) => [...current, turn]);
   };
 
-  const form = useRef<HTMLFormElement>(null);
-  const onAskNext = (text: string) => {
-    // The form sends what is in the box, so that has to be updated first.
-    flushSync(() => setQuestion(text));
-    form.current?.requestSubmit();
-  };
+  const form = useRef<QuestionFormHandle>(null);
+  const onAskNext: QuestionFormHandle["ask"] = (question, webSearch) =>
+    form.current?.ask(question, webSearch);
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-6 md:px-9">
@@ -72,9 +71,7 @@ export default function SearchThread({
         <div className="sticky bottom-20 z-10 pb-4 md:bottom-0 md:pb-6">
           <QuestionForm
             placeholder="Ask a follow-up"
-            formRef={form}
-            value={question}
-            onChange={setQuestion}
+            ref={form}
             onAsk={onAsk}
           />
         </div>

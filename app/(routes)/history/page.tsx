@@ -1,4 +1,4 @@
-import { Search } from "lucide-react";
+import { Globe, MessageCircle, Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import ClearHistory from "@/app/_components/ClearHistory";
@@ -75,7 +75,14 @@ export default async function HistoryPage({
                 className="flex min-h-[4.25rem] items-center gap-4 rounded-2xl border bg-card px-4 py-3 hover:border-primary md:px-5"
               >
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
-                  <Search aria-hidden className="size-5" />
+                  {search.usesWeb ? (
+                    <Globe aria-label="Used web search" className="size-5" />
+                  ) : (
+                    <MessageCircle
+                      aria-label="Answered without web search"
+                      className="size-5"
+                    />
+                  )}
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col md:flex-row md:items-center md:justify-between md:gap-6">
                   <span className="line-clamp-2 font-semibold break-words">

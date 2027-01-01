@@ -36,10 +36,12 @@ function CitationButton({
 }) {
   const id = useId();
   const { sources, selectedId, select } = useCitations();
-  const number = Number(href?.match(CITATION_LINK)?.[1]);
+  const citation = href?.match(CITATION_LINK);
+  const number = Number(citation?.[1]);
   const source = sources[number - 1];
   // Only real sources can be opened, so a web page can't slip its own link in.
-  if (!source) return <>{children}</>;
+  // A number without a source, such as "step [1]", stays plain text.
+  if (!source) return citation ? <>[{children}]</> : <>{children}</>;
 
   const isSelected = selectedId === id;
   return (
