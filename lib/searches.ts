@@ -3,6 +3,8 @@ import { getCurrentDbUser } from "@/lib/currentDbUser";
 import { SearchInput, type Source, type Turn } from "@/model/SearchInput";
 
 const MAX_ATTEMPTS = 3;
+const MAX_TURNS = 20;
+const LIBRARY_PAGE_SIZE = 20;
 /** Longer than a request can run, so only abandoned work is picked up again. */
 const CLAIM_EXPIRES_MS = 90_000;
 
@@ -26,8 +28,9 @@ export async function getOwnSearch(id: string) {
 }
 
 export type Claim =
-  | { status: "claimed"; turn: Turn }
-  | { status: "answered" | "busy" | "failed" };
+  | { status: "claimed"; turn: Turn; previousTurns: Turn[] }
+  | { status: "answered"; turn: Turn }
+  | { status: "busy" | "failed" };
 
 /**
  * Reserves the unanswered turn of a search for this request. The check and the
@@ -55,10 +58,12 @@ export async function claimUnansweredTurn(
     { returnDocument: "after" }
   );
   const turn = claimed?.turns.at(-1);
-  if (turn) return { status: "claimed", turn };
+  if (claimed && turn) {
+    return { status: "claimed", turn, previousTurns: claimed.turns.slice(0, -1) };
+  }
 
   const last = (await SearchInput.findById(searchId))?.turns.at(-1);
-  if (last?.answer) return { status: "answered" };
+  if (last?.answer) return { status: "answered", turn: last };
   return { status: last?.startedAt ? "busy" : "failed" };
 }
 
@@ -86,4 +91,46 @@ export async function releaseTurn(
     { _id: searchId, "turns._id": turnId },
     { $unset: { "turns.$.startedAt": 1 } }
   );
+}
+
+/**
+ * Adds a follow-up question. Returns null while the last question has no
+ * answer yet, or when the search has reached its limit.
+ */
+export async function addTurn(
+  searchId: mongoose.Types.ObjectId,
+  question: string
+): Promise<Turn | null> {
+  const search = await SearchInput.findOneAndUpdate(
+    {
+      _id: searchId,
+      [`turns.${MAX_TURNS - 1}`]: { $exists: false },
+      turns: { $not: { $elemMatch: { answer: null } } },
+    },
+    { $push: { turns: { question } } },
+    { returnDocument: "after" }
+  );
+  return search?.turns.at(-1) ?? null;
+}
+
+/** One page of the signed-in user's searches, most recent first. */
+export async function listOwnSearches(page: number) {
+  const user = await getCurrentDbUser();
+  if (!user) return { searches: [], hasMore: false };
+
+  const found = await SearchInput.find({ user: user._id })
+    .select("searchInput updatedAt turns._id")
+    .sort({ updatedAt: -1, _id: -1 })
+    .skip((page - 1) * LIBRARY_PAGE_SIZE)
+    .limit(LIBRARY_PAGE_SIZE + 1)
+    .lean();
+  return {
+    searches: found.slice(0, LIBRARY_PAGE_SIZE).map((search) => ({
+      id: search._id.toString(),
+      title: search.searchInput,
+      updatedAt: search.updatedAt,
+      questionCount: Math.max(search.turns?.length ?? 0, 1),
+    })),
+    hasMore: found.length > LIBRARY_PAGE_SIZE,
+  };
 }

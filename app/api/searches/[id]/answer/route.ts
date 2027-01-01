@@ -6,17 +6,17 @@ import {
   releaseTurn,
   saveAnswer,
 } from "@/lib/searches";
+import { toTurnData } from "@/lib/turnData";
 import type { Source } from "@/model/SearchInput";
 
 export const maxDuration = 60;
 const ANSWER_TIMEOUT_MS = 50_000;
 
 const claimErrors = {
-  answered: { status: 409, error: "This question is already answered" },
   busy: { status: 409, error: "This answer is still being written" },
   failed: {
     status: 422,
-    error: "This question couldn't be answered. Please ask it again.",
+    error: "This question couldn't be answered. Please start a new search.",
   },
 };
 
@@ -37,12 +37,19 @@ export async function POST(
   }
 
   const claim = await claimUnansweredTurn(search._id);
+  if (claim.status === "answered") {
+    // Another tab finished it first, so hand over the saved answer.
+    return NextResponse.json(
+      { code: "answered", turn: toTurnData(claim.turn) },
+      { status: 409 }
+    );
+  }
   if (claim.status !== "claimed") {
     const { status, error } = claimErrors[claim.status];
     return NextResponse.json({ code: claim.status, error }, { status });
   }
 
-  const { turn } = claim;
+  const { turn, previousTurns } = claim;
   const encoder = new TextEncoder();
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
   const writer = writable.getWriter();
@@ -56,7 +63,11 @@ export async function POST(
     let sources: Source[] = [];
     try {
       const signal = AbortSignal.timeout(ANSWER_TIMEOUT_MS);
-      for await (const event of answerQuestion(turn.question, signal)) {
+      for await (const event of answerQuestion(
+        turn.question,
+        previousTurns,
+        signal
+      )) {
         if (event.type === "sources") sources = event.sources;
         else answer += event.text;
         void send(event);

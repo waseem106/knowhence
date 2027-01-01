@@ -1,5 +1,4 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { readAnswerStream } from "@/lib/readAnswerStream";
@@ -26,7 +25,6 @@ export default function TurnView({
   turn: TurnData;
   onAnswered?: () => void;
 }) {
-  const router = useRouter();
   const [answer, setAnswer] = useState(turn.answer ?? "");
   const [sources, setSources] = useState(turn.sources);
   const [isDone, setIsDone] = useState(turn.answer !== null);
@@ -44,7 +42,13 @@ export default function TurnView({
         });
         if (!res.ok || !res.body) {
           const data = await res.json().catch(() => ({}));
-          if (data.code === "answered") return router.refresh();
+          if (data.code === "answered") {
+            setAnswer(data.turn.answer);
+            setSources(data.turn.sources);
+            setIsDone(true);
+            onAnswered?.();
+            return;
+          }
           if (data.code === "busy") {
             // Another tab, or this page before a reload, is writing it.
             await new Promise((resolve) => setTimeout(resolve, BUSY_RETRY_MS));
@@ -72,7 +76,7 @@ export default function TurnView({
         if (!signal.aborted) setError(CONNECTION_ERROR);
       }
     },
-    [searchId, router, onAnswered]
+    [searchId, onAnswered]
   );
 
   useEffect(() => {
@@ -86,27 +90,21 @@ export default function TurnView({
     };
   }, [isDone, loadAnswer]);
 
-  // The server sent a saved answer after a refresh.
-  const savedAnswer = turn.answer;
-  const shownAnswer = savedAnswer ?? answer;
-  const shownSources = savedAnswer === null ? sources : turn.sources;
-  const isWorking = savedAnswer === null && !isDone && !error;
+  const isWorking = !isDone && !error;
 
   return (
     <article className="space-y-4">
       <h2 className="text-2xl font-semibold break-words">{turn.question}</h2>
-      <SourceList sources={shownSources} />
-      {isWorking && !shownAnswer && (
+      <SourceList sources={sources} />
+      {isWorking && !answer && (
         <p role="status" className="animate-pulse text-gray-500">
-          {shownSources.length > 0
-            ? `Reading ${shownSources.length} sources…`
+          {sources.length > 0
+            ? `Reading ${sources.length} sources…`
             : "Searching the web…"}
         </p>
       )}
-      {shownAnswer && (
-        <AnswerMarkdown answer={shownAnswer} sources={shownSources} />
-      )}
-      {error && savedAnswer === null && (
+      {answer && <AnswerMarkdown answer={answer} sources={sources} />}
+      {error && (
         <div role="alert" className="space-y-2 text-sm text-red-600">
           <p>{error}</p>
           {canRetry && (

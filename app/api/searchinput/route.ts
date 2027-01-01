@@ -1,20 +1,12 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { getCurrentDbUser } from "@/lib/currentDbUser";
+import { readQuestion } from "@/lib/question";
 import { SearchInput } from "@/model/SearchInput";
 
-const searchSchema = z.object({
-  searchInput: z.string().trim().min(1).max(2000),
-});
-
+/** Starts a new search. The answer is requested separately. */
 export async function POST(req: Request) {
-  const body = searchSchema.safeParse(await req.json().catch(() => null));
-  if (!body.success) {
-    return NextResponse.json(
-      { error: "Enter a question of up to 2000 characters" },
-      { status: 400 }
-    );
-  }
+  const body = await readQuestion(req);
+  if (!body.success) return body.response;
 
   try {
     const user = await getCurrentDbUser();
@@ -23,9 +15,9 @@ export async function POST(req: Request) {
     }
 
     const search = await SearchInput.create({
-      searchInput: body.data.searchInput,
+      searchInput: body.question,
       user: user._id,
-      turns: [{ question: body.data.searchInput }],
+      turns: [{ question: body.question }],
     });
     return NextResponse.json({ _id: search._id }, { status: 201 });
   } catch (error) {

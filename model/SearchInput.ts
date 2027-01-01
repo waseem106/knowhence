@@ -52,6 +52,9 @@ const searchInputSchema = new Schema<SearchInputSchemaI>(
   { timestamps: true }
 );
 
+// The Library lists a user's searches by most recent.
+searchInputSchema.index({ user: 1, updatedAt: -1 });
+
 export const SearchInput =
   (mongoose.models.SearchInput as mongoose.Model<SearchInputSchemaI>) ||
   mongoose.model<SearchInputSchemaI>("SearchInput", searchInputSchema);

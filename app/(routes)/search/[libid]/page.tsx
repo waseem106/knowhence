@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import TurnView from "@/app/_components/TurnView";
+import SearchThread from "@/app/_components/SearchThread";
 import { getOwnSearch } from "@/lib/searches";
 import { toTurnData } from "@/lib/turnData";
 
@@ -13,14 +13,10 @@ export default async function SearchResultPage({
   if (!search) notFound();
 
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-10 px-5 pb-10">
-      {search.turns.map((turn) => (
-        <TurnView
-          key={turn._id.toString()}
-          searchId={libid}
-          turn={toTurnData(turn)}
-        />
-      ))}
-    </main>
+    <SearchThread
+      key={libid}
+      searchId={libid}
+      initialTurns={search.turns.map(toTurnData)}
+    />
   );
 }
