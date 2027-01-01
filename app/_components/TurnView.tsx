@@ -2,9 +2,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { readAnswerStream } from "@/lib/readAnswerStream";
-import type { Source } from "@/model/SearchInput";
+import type { Insights, Source } from "@/model/SearchInput";
 import AnswerMarkdown from "./AnswerMarkdown";
 import { type Citation, CitationContext, readClaim } from "./CitationContext";
+import { Disagreement, NextQuestions, QuickFacts } from "./InsightViews";
 import SourceList from "./SourceList";
 import SourcePanel from "./SourcePanel";
 import SourceThread from "./SourceThread";
@@ -14,6 +15,7 @@ export interface TurnData {
   question: string;
   answer: string | null;
   sources: Source[];
+  insights: Insights | null;
 }
 
 const BUSY_RETRY_MS = 2000;
@@ -23,13 +25,17 @@ export default function TurnView({
   searchId,
   turn,
   onAnswered,
+  onAskNext,
 }: {
   searchId: string;
   turn: TurnData;
   onAnswered?: () => void;
+  /** Only the newest answer suggests what to ask next. */
+  onAskNext?: (question: string) => void;
 }) {
   const [answer, setAnswer] = useState(turn.answer ?? "");
   const [sources, setSources] = useState(turn.sources);
+  const [insights, setInsights] = useState(turn.insights);
   const [isDone, setIsDone] = useState(turn.answer !== null);
   const [error, setError] = useState("");
   const [canRetry, setCanRetry] = useState(true);
@@ -38,6 +44,7 @@ export default function TurnView({
     async (signal: AbortSignal) => {
       setError("");
       setAnswer("");
+      let isComplete = false;
       try {
         const res = await fetch(`/api/searches/${searchId}/answer`, {
           method: "POST",
@@ -48,6 +55,7 @@ export default function TurnView({
           if (data.code === "answered") {
             setAnswer(data.turn.answer);
             setSources(data.turn.sources);
+            setInsights(data.turn.insights);
             setIsDone(true);
             onAnswered?.();
             return;
@@ -68,22 +76,24 @@ export default function TurnView({
           if (event.type === "sources") setSources(event.sources);
           if (event.type === "text") setAnswer((text) => text + event.text);
           if (event.type === "error") return setError(event.error);
+          if (event.type === "insights") setInsights(event.insights);
           if (event.type === "done") {
+            isComplete = true;
             setIsDone(true);
             onAnswered?.();
-            return;
           }
         }
-        setError(CONNECTION_ERROR);
+        if (!isComplete) setError(CONNECTION_ERROR);
       } catch {
-        if (!signal.aborted) setError(CONNECTION_ERROR);
+        if (!signal.aborted && !isComplete) setError(CONNECTION_ERROR);
       }
     },
     [searchId, onAnswered],
   );
 
+  const needsAnswer = turn.answer === null;
   useEffect(() => {
-    if (isDone) return;
+    if (!needsAnswer) return;
     const controller = new AbortController();
     // Waiting a tick stops React's development double-run from asking twice.
     const timer = setTimeout(() => void loadAnswer(controller.signal), 0);
@@ -91,7 +101,7 @@ export default function TurnView({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [isDone, loadAnswer]);
+  }, [needsAnswer, loadAnswer]);
 
   const isWorking = !isDone && !error;
 
@@ -149,6 +159,12 @@ export default function TurnView({
             </p>
           )}
           {answer && <AnswerMarkdown answer={answer} />}
+          {insights?.disagreement && (
+            <Disagreement
+              disagreement={insights.disagreement}
+              sources={sources}
+            />
+          )}
           <SourceList sources={sources} />
           {error && (
             <div
@@ -168,23 +184,27 @@ export default function TurnView({
             </div>
           )}
         </article>
-        {citation && citedSource && (
-          <>
-            <aside className="lg:sticky lg:top-6">
-              <SourcePanel
-                citation={citation}
-                source={citedSource}
-                isSheetOpen={isSheetOpen}
-                onClose={() => setIsSheetOpen(false)}
-                panelRef={panel}
-              />
-            </aside>
-            <SourceThread
+        <aside className="space-y-5 lg:sticky lg:top-6">
+          {citation && citedSource && (
+            <SourcePanel
               citation={citation}
-              containerRef={container}
+              source={citedSource}
+              isSheetOpen={isSheetOpen}
+              onClose={() => setIsSheetOpen(false)}
               panelRef={panel}
             />
-          </>
+          )}
+          {insights && <QuickFacts facts={insights.facts} />}
+        </aside>
+        {insights && onAskNext && (
+          <NextQuestions questions={insights.nextQuestions} onAsk={onAskNext} />
+        )}
+        {citation && citedSource && (
+          <SourceThread
+            citation={citation}
+            containerRef={container}
+            panelRef={panel}
+          />
         )}
       </div>
     </CitationContext>

@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import QuestionForm, { postQuestion } from "./QuestionForm";
 import TurnView, { type TurnData } from "./TurnView";
 
@@ -14,7 +15,7 @@ export default function SearchThread({
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState(initialTurns);
   const [isAnswered, setIsAnswered] = useState(
-    initialTurns.at(-1)?.answer !== null
+    initialTurns.at(-1)?.answer !== null,
   );
   const onAnswered = useCallback(() => setIsAnswered(true), []);
   const newestTurn = useRef<HTMLDivElement>(null);
@@ -28,11 +29,18 @@ export default function SearchThread({
   const onAsk = async (text: string) => {
     const turn = await postQuestion<TurnData>(
       `/api/searches/${searchId}/turns`,
-      text
+      text,
     );
     setQuestion("");
     setIsAnswered(false);
     setTurns((current) => [...current, turn]);
+  };
+
+  const form = useRef<HTMLFormElement>(null);
+  const onAskNext = (text: string) => {
+    // The form sends what is in the box, so that has to be updated first.
+    flushSync(() => setQuestion(text));
+    form.current?.requestSubmit();
   };
 
   return (
@@ -49,7 +57,14 @@ export default function SearchThread({
                 : "scroll-mt-4"
             }
           >
-            <TurnView searchId={searchId} turn={turn} onAnswered={onAnswered} />
+            <TurnView
+              searchId={searchId}
+              turn={turn}
+              onAnswered={onAnswered}
+              onAskNext={
+                isAnswered && index === turns.length - 1 ? onAskNext : undefined
+              }
+            />
           </div>
         ))}
       </div>
@@ -57,6 +72,7 @@ export default function SearchThread({
         <div className="sticky bottom-20 z-10 pb-4 md:bottom-0 md:pb-6">
           <QuestionForm
             placeholder="Ask a follow-up"
+            formRef={form}
             value={question}
             onChange={setQuestion}
             onAsk={onAsk}
