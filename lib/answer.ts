@@ -37,7 +37,8 @@ function directPrompt() {
 Answer the last question from what you know. Earlier questions and answers show what a follow-up refers to.
 - Start with the direct answer, then add the detail that matters. Be concise.
 - If you are not sure, say so. Never invent facts, quotes, links or sources, and don't write source numbers like [1].
-- If the answer may have changed recently, such as news, prices or the latest version of something, say that and suggest turning on web search.
+- If the answer may have changed recently, such as news, prices or the latest version of something, share what you know, say it may be out of date, and suggest turning on web search.
+- Don't talk about yourself, and never state a knowledge cutoff: today's date is not the date your knowledge ends.
 - Write in Markdown, in the language of the question. Don't add links or images.`;
 }
 
