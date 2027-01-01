@@ -2,18 +2,22 @@ import { createHmac } from "node:crypto";
 import { NextResponse } from "next/server";
 import type { Visitor } from "@/lib/visitor";
 import { RateLimit } from "@/model/RateLimit";
+import type { AnswerMode } from "@/model/SearchInput";
 
-/**
- * Questions per day (UTC). Every question costs a web search, and the free
- * search plan allows about 33 a day, so guests can never use all of them.
- */
+/** Questions per day (UTC), counted separately for each way of answering. */
 export const DAILY_LIMITS = {
-  user: 20,
-  guest: 3,
-  /** Stops people getting more by clearing their cookies. */
-  network: 10,
-  allGuests: 25,
-};
+  // Each one costs a search, and the free search plan allows about 33 a day.
+  web: {
+    user: 20,
+    guest: 3,
+    /** Stops people getting more by clearing their cookies. */
+    network: 10,
+    /** Leaves some of the plan for people with an account. */
+    allGuests: 25,
+  },
+  // These only use the AI models, whose free plans allow more.
+  direct: { user: 40, guest: 10, network: 30, allGuests: 80 },
+} satisfies Record<AnswerMode, object>;
 
 function endOfDay() {
   const end = new Date();
@@ -71,42 +75,74 @@ function limitReached(code: "guest_limit" | "user_limit", error: string) {
   );
 }
 
-const personalLimit = (visitor: Visitor) =>
-  visitor.user
-    ? { name: `user:${visitor.user._id}`, limit: DAILY_LIMITS.user }
-    : { name: `guest:${visitor.guestId}`, limit: DAILY_LIMITS.guest };
+/** Web searches came first, so their counters have no prefix. */
+const counterName = (mode: AnswerMode, name: string) =>
+  mode === "web" ? name : `${mode}-${name}`;
+
+const personalLimit = (visitor: Visitor, mode: AnswerMode) => {
+  const [name, limit] = visitor.user
+    ? [`user:${visitor.user._id}`, DAILY_LIMITS[mode].user]
+    : [`guest:${visitor.guestId}`, DAILY_LIMITS[mode].guest];
+  return { name: counterName(mode, name), limit };
+};
 
 /** A guest who hasn't asked anything yet has no visitor record. */
-export async function countQuestionsLeft(visitor: Visitor | null) {
-  if (!visitor) return { left: DAILY_LIMITS.guest, limit: DAILY_LIMITS.guest };
-  const { name, limit } = personalLimit(visitor);
+export async function countQuestionsLeft(
+  visitor: Visitor | null,
+  mode: AnswerMode
+) {
+  if (!visitor) {
+    const limit = DAILY_LIMITS[mode].guest;
+    return { left: limit, limit };
+  }
+  const { name, limit } = personalLimit(visitor, mode);
   const counter = await RateLimit.findById(counterId(name));
   return { left: Math.max(limit - (counter?.count ?? 0), 0), limit };
 }
 
+const limitWords = {
+  web: {
+    questions: "web searches",
+    advice: "Turn off web search to keep asking",
+  },
+  direct: {
+    questions: "questions without web search",
+    advice: "Turn on web search to keep asking",
+  },
+} satisfies Record<AnswerMode, object>;
+
 /** Counts a question. Returns a response to send if the limit is reached. */
-export async function chargeQuestion(visitor: Visitor, req: Request) {
-  const { name, limit } = personalLimit(visitor);
+export async function chargeQuestion(
+  visitor: Visitor,
+  mode: AnswerMode,
+  req: Request
+) {
+  const { questions, advice } = limitWords[mode];
+  const { name, limit } = personalLimit(visitor, mode);
   if (!(await isWithinLimit(name, limit))) {
     return visitor.user
       ? limitReached(
           "user_limit",
-          `You've reached today's limit of ${limit} questions. Please come back tomorrow.`
+          `You've used today's ${limit} ${questions}. ${advice}, or come back tomorrow.`
         )
       : limitReached(
           "guest_limit",
-          `You've used today's ${limit} free questions. Sign up for free to keep going.`
+          `You've used today's ${limit} free ${questions}. ${advice}, or sign up for free.`
         );
   }
   if (visitor.user) return null;
 
+  const { network, allGuests } = DAILY_LIMITS[mode];
   if (
-    !(await isWithinLimit(`network:${networkKey(req)}`, DAILY_LIMITS.network)) ||
-    !(await isWithinLimit("all-guests", DAILY_LIMITS.allGuests))
+    !(await isWithinLimit(
+      counterName(mode, `network:${networkKey(req)}`),
+      network
+    )) ||
+    !(await isWithinLimit(counterName(mode, "all-guests"), allGuests))
   ) {
     return limitReached(
       "guest_limit",
-      "Today's free questions are used up. Sign up for free to keep going."
+      `Today's free ${questions} are used up. ${advice}, or sign up for free.`
     );
   }
   return null;

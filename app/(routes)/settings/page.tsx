@@ -31,7 +31,10 @@ function Setting({
 export default async function SettingsPage() {
   const visitor = await getVisitor();
   const isSignedIn = !!visitor?.user;
-  const { left, limit } = await countQuestionsLeft(visitor);
+  const [web, direct] = await Promise.all([
+    countQuestionsLeft(visitor, "web"),
+    countQuestionsLeft(visitor, "direct"),
+  ]);
 
   return (
     <main className="mx-auto w-full max-w-4xl space-y-6 px-5 py-8 md:px-9 md:py-12">
@@ -47,13 +50,23 @@ export default async function SettingsPage() {
           title="Questions left today"
           description={
             isSignedIn
-              ? `You get ${limit} questions a day.`
-              : `Guests get ${limit} questions a day. Sign up for more.`
+              ? "With web search, and answered directly by the AI."
+              : "With web search, and answered directly. Sign up for more."
           }
         >
-          <p className="text-2xl font-extrabold tracking-tight">
-            {left} of {limit}
-          </p>
+          <dl className="flex gap-8">
+            {[
+              { label: "Web search", ...web },
+              { label: "Direct", ...direct },
+            ].map(({ label, left, limit }) => (
+              <div key={label}>
+                <dt className="text-sm text-muted-foreground">{label}</dt>
+                <dd className="text-xl font-extrabold tracking-tight">
+                  {left} of {limit}
+                </dd>
+              </div>
+            ))}
+          </dl>
         </Setting>
         <Setting
           title="Account"
