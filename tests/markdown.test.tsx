@@ -16,6 +16,12 @@ test("turns citations into links to their source", () => {
   expect(html).toContain("<strong>Bold</strong>");
 });
 
+test("links every number in a grouped citation", () => {
+  const html = render("Fact [1, 2] and [2,1].");
+  expect(html.match(/<a /g)).toHaveLength(4);
+  expect(html).not.toContain("[");
+});
+
 test("leaves code and unknown source numbers alone", () => {
   const html = render("Use `items[1]` and [9].");
   expect(html).not.toContain("<a ");

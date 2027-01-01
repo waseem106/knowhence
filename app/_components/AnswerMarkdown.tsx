@@ -1,22 +1,24 @@
 import { findAndReplace } from "mdast-util-find-and-replace";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { CITATION } from "@/lib/citations";
 import type { Source } from "@/model/SearchInput";
 
 const CITATION_LINK = /^#source-(\d+)$/;
 
-/** Turns [1] in the text into a link to source 1. Code blocks are left alone. */
+/** Turns [1] in the text into a link to source 1, and [1, 2] into two links. Code blocks are left alone. */
 function remarkCitations() {
   return (tree: Parameters<typeof findAndReplace>[0]) =>
     findAndReplace(
       tree,
       [
-        /\[(\d{1,2})\]/g,
-        (_match: string, number: string) => ({
-          type: "link",
-          url: `#source-${number}`,
-          children: [{ type: "text", value: number }],
-        }),
+        CITATION,
+        (_match: string, numbers: string) =>
+          numbers.split(",").map((number) => ({
+            type: "link" as const,
+            url: `#source-${number.trim()}`,
+            children: [{ type: "text" as const, value: number.trim() }],
+          })),
       ],
       { ignore: ["link", "linkReference"] }
     );

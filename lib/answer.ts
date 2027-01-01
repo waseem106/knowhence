@@ -1,3 +1,4 @@
+import { CITATION } from "@/lib/citations";
 import { streamText } from "@/lib/gemini";
 import { searchWeb } from "@/lib/webSearch";
 import type { Source, Turn } from "@/model/SearchInput";
@@ -35,7 +36,7 @@ function summarizeHistory(history: HistoryTurn[]) {
     question,
     // Old citation numbers would be confused with the new sources.
     answer: (answer ?? "")
-      .replace(/\[\d{1,2}\]/g, "")
+      .replace(CITATION, "")
       .slice(0, MAX_HISTORY_ANSWER_LENGTH),
   }));
 }
