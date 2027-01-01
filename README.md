@@ -21,7 +21,7 @@ The name joins *know* and *whence*, an old word for "from where".
 ## What it does
 
 - **Searches the web, then streams an answer** with numbered sources.
-- **Answers directly when you turn web search off**, which is faster for things like code or emails. These answers are marked as having no sources, and one click checks them with a web search.
+- **Answers directly when you turn web search off**, which is faster for things like code or emails. These answers have no sources. Turn the switch on and ask again to check one.
 - **Shows the sentence behind each citation.** The quote is copied from the page by code, so the model can't make it up.
 - **Adds quick facts**, and drops any with a number that isn't in the source, or with mostly different words.
 - **Understands follow-ups.** "Who made it?" becomes a full search query before the web is searched.
@@ -60,7 +60,7 @@ sequenceDiagram
         A-->>U: Quick facts and next questions
     else Web search is off
         A->>G: Answer from what the model knows
-        A-->>U: Answer, marked as having no sources
+        A-->>U: Answer without sources
         A->>M: Save the answer
     end
 ```
@@ -107,7 +107,7 @@ The tests run the real API routes against a real database, with stand-ins for Cl
 
 ## Known limits
 
-- Direct answers can be wrong, like those of any AI model. That is why they are marked and can be checked.
+- Direct answers can be wrong, like those of any AI model, and they have no sources to check.
 - It can show when sources disagree, but it still misses some cases.
 - Search results sometimes include copies of Wikipedia instead of the original.
 - Quotes are matched by shared words, so a source that says the same thing in very different words can get a weaker quote.
