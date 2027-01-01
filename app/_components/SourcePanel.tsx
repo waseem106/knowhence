@@ -31,7 +31,7 @@ export default function SourcePanel({
       aria-label={`Source ${citation.number}`}
       className={cn(
         "border-primary bg-card shadow-soft lg:block lg:rounded-2xl lg:border-2 lg:p-5",
-        "max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:rounded-t-3xl max-lg:border-t-2 max-lg:p-5 max-lg:pb-8 md:max-lg:left-60",
+        "max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:rounded-t-3xl max-lg:border-t-2 max-lg:p-5 max-lg:pb-8 md:max-lg:left-64",
         !isSheetOpen && "max-lg:hidden"
       )}
     >

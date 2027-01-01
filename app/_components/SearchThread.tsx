@@ -1,10 +1,10 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import QuestionForm, {
   postQuestion,
   type QuestionFormHandle,
 } from "./QuestionForm";
-import TurnView, { type TurnData } from "./TurnView";
+import TurnView, { type TurnData, type TurnStatus } from "./TurnView";
 
 /** A search with its follow-up questions. */
 export default function SearchThread({
@@ -15,10 +15,9 @@ export default function SearchThread({
   initialTurns: TurnData[];
 }) {
   const [turns, setTurns] = useState(initialTurns);
-  const [isAnswered, setIsAnswered] = useState(
-    initialTurns.at(-1)?.answer !== null,
+  const [status, setStatus] = useState<TurnStatus>(
+    initialTurns.at(-1)?.answer === null ? "working" : "answered",
   );
-  const onAnswered = useCallback(() => setIsAnswered(true), []);
   const newestTurn = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -33,8 +32,7 @@ export default function SearchThread({
       question,
       webSearch,
     );
-    // This also replaces the form with an empty one after the next answer.
-    setIsAnswered(false);
+    setStatus("working");
     setTurns((current) => [...current, turn]);
   };
 
@@ -42,8 +40,12 @@ export default function SearchThread({
   const onAskNext = (question: string) => form.current?.ask(question);
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-6 md:px-9">
-      <div className="flex-1 space-y-8 pb-8">
+    <main className="isolate flex w-full flex-1 flex-col px-5 md:px-10">
+      <div
+        aria-hidden
+        className="ambient absolute inset-x-0 top-0 -z-10 h-[44rem] opacity-60"
+      />
+      <div className="mx-auto w-full max-w-6xl flex-1 space-y-16 pt-8 pb-14 md:pt-14">
         {turns.map((turn, index) => (
           <div
             key={turn.id}
@@ -51,30 +53,40 @@ export default function SearchThread({
             // Leaves room to scroll a new follow-up to the top of the screen.
             className={
               index > 0 && index >= initialTurns.length
-                ? "scroll-mt-4 last:min-h-[70svh]"
-                : "scroll-mt-4"
+                ? "scroll-mt-8 last:min-h-[70svh]"
+                : "scroll-mt-8"
             }
           >
             <TurnView
               searchId={searchId}
               turn={turn}
-              onAnswered={onAnswered}
+              onStatus={setStatus}
+              isCentered={turns.every(({ mode }) => mode === "direct")}
               onAskNext={
-                isAnswered && index === turns.length - 1 ? onAskNext : undefined
+                status === "answered" && index === turns.length - 1
+                  ? onAskNext
+                  : undefined
               }
             />
           </div>
         ))}
       </div>
-      {isAnswered && (
-        <div className="sticky bottom-20 z-10 pb-4 md:bottom-0 md:pb-6">
+      <div className="sticky bottom-20 z-10 pb-3 md:bottom-0 md:pb-6">
+        {/* Lets the text fade out before it reaches the question box. */}
+        <div
+          aria-hidden
+          className="absolute -inset-x-5 -top-14 bottom-0 -z-10 bg-linear-to-t from-background via-background/90 to-transparent md:-inset-x-10"
+        />
+        <div className="mx-auto max-w-3xl">
           <QuestionForm
             placeholder="Ask a follow-up"
             ref={form}
             onAsk={onAsk}
+            isBusy={status === "working"}
+            clearAfterSending
           />
         </div>
-      )}
+      </div>
     </main>
   );
 }

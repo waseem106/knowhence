@@ -37,8 +37,13 @@
   --border: #e3e3f3;
   --ring: #4f2fe0;
   --logo: #4f2fe0;
-  --wave-1: #eae8fd;
-  --wave-2: #dfe9fd;
+  --glow-1: rgb(139 115 255 / 30%);
+  --glow-2: rgb(96 165 250 / 24%);
+  --glow-3: rgb(232 121 249 / 14%);
+  --thread: rgb(79 47 224 / 22%);
+  --spark: #6a4df5;
+  --composer: rgb(255 255 255 / 88%);
+  --composer-glow: rgb(106 77 245 / 32%);
   --soft-shadow:
     0 1px 2px rgb(24 20 80 / 5%), 0 14px 36px -12px rgb(40 30 130 / 18%);
   /* The navigation is dark in both themes. */
@@ -60,8 +65,13 @@
   --border: #272b45;
   --ring: #b3a4ff;
   --logo: #8f78ff;
-  --wave-1: #14142e;
-  --wave-2: #111a33;
+  --glow-1: rgb(106 77 245 / 34%);
+  --glow-2: rgb(37 99 235 / 22%);
+  --glow-3: rgb(192 74 224 / 13%);
+  --thread: rgb(160 145 255 / 20%);
+  --spark: #c4b8ff;
+  --composer: rgb(22 25 46 / 82%);
+  --composer-glow: rgb(124 96 255 / 42%);
   --soft-shadow:
     0 1px 2px rgb(0 0 0 / 40%), 0 16px 40px -12px rgb(0 0 0 / 70%);
   --shell: #070812;
@@ -83,6 +93,38 @@
 }
 
 @layer components {
+  /* Soft light behind a page. */
+  .ambient {
+    background:
+      radial-gradient(48rem 30rem at 50% 4rem, var(--glow-1), transparent 72%),
+      radial-gradient(40rem 30rem at 92% 34%, var(--glow-2), transparent 72%),
+      radial-gradient(36rem 28rem at 6% 62%, var(--glow-3), transparent 72%);
+  }
+  .composer {
+    @apply border bg-(--composer) shadow-soft backdrop-blur-xl transition-shadow duration-300;
+  }
+  .composer:focus-within {
+    border-color: color-mix(in srgb, var(--primary) 75%, transparent);
+    box-shadow:
+      0 0 0 4px color-mix(in srgb, var(--primary) 14%, transparent),
+      0 24px 90px -24px var(--composer-glow);
+  }
+  .spark {
+    stroke-dasharray: 0.06 1.5;
+    stroke-dashoffset: 0.06;
+    opacity: 0;
+  }
+  /* Grey lines that stand in for text that is on its way. */
+  .skeleton {
+    @apply h-4 rounded-full;
+    background: linear-gradient(
+        100deg,
+        transparent 30%,
+        color-mix(in srgb, var(--primary) 26%, transparent) 50%,
+        transparent 70%
+      )
+      0 / 250% 100% var(--accent);
+  }
   .answer {
     @apply space-y-4 text-[1.0625rem] leading-8 break-words;
   }
@@ -122,9 +164,57 @@
   .source-thread {
     animation: draw-thread 0.45s ease-out;
   }
+  .spark {
+    animation: run-spark 6s linear infinite;
+  }
+  .skeleton {
+    animation: shimmer 1.8s linear infinite;
+  }
+  .rise {
+    animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+  .logo-draw {
+    animation: draw-logo 1.6s ease-in-out infinite;
+  }
 }
 @keyframes draw-thread {
   from {
     stroke-dashoffset: 1.05;
+  }
+}
+@keyframes run-spark {
+  5% {
+    opacity: 1;
+  }
+  38% {
+    opacity: 1;
+  }
+  45%,
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -1;
+  }
+}
+@keyframes shimmer {
+  from {
+    background-position: 130% 0;
+  }
+  to {
+    background-position: -60% 0;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes draw-logo {
+  0% {
+    stroke-dashoffset: 1;
+  }
+  55%,
+  100% {
+    stroke-dashoffset: 0;
   }
 }

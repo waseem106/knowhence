@@ -1,11 +1,14 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Globe, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { readAnswerStream } from "@/lib/readAnswerStream";
 import { cn } from "@/lib/utils";
 import type { AnswerMode, Insights, Source } from "@/model/SearchInput";
 import AnswerMarkdown from "./AnswerMarkdown";
+import AnswerProgress from "./AnswerProgress";
 import { type Citation, CitationContext, readClaim } from "./CitationContext";
+import CopyAnswer from "./CopyAnswer";
 import { Disagreement, NextQuestions, QuickFacts } from "./InsightViews";
 import SourceList from "./SourceList";
 import SourcePanel from "./SourcePanel";
@@ -22,18 +25,24 @@ export interface TurnData {
   insights: Insights | null;
 }
 
+export type TurnStatus = "working" | "answered" | "failed";
+
 const BUSY_RETRY_MS = 2000;
 const CONNECTION_ERROR = "The connection was lost. Please try again.";
 
 export default function TurnView({
   searchId,
   turn,
-  onAnswered,
+  onStatus,
+  isCentered,
   onAskNext,
 }: {
   searchId: string;
   turn: TurnData;
-  onAnswered?: () => void;
+  /** Hears whether this answer is being written. Must stay the same. */
+  onStatus: (status: TurnStatus) => void;
+  /** Centres a direct answer, when no answer with sources is beside it. */
+  isCentered: boolean;
   /** Only the newest answer suggests what to ask next. */
   onAskNext?: (question: string) => void;
 }) {
@@ -47,8 +56,13 @@ export default function TurnView({
 
   const loadAnswer = useCallback(
     async (signal: AbortSignal) => {
+      const fail = (message: string) => {
+        setError(message);
+        onStatus("failed");
+      };
       setError("");
       setAnswer("");
+      onStatus("working");
       let isComplete = false;
       try {
         const res = await fetch(`/api/searches/${searchId}/answer`, {
@@ -63,7 +77,7 @@ export default function TurnView({
             setSources(data.turn.sources);
             setInsights(data.turn.insights);
             setIsDone(true);
-            onAnswered?.();
+            onStatus("answered");
             return;
           }
           if (data.code === "busy") {
@@ -73,7 +87,7 @@ export default function TurnView({
             return;
           }
           setCanRetry(data.code !== "failed");
-          setError(data.error ?? CONNECTION_ERROR);
+          fail(data.error ?? CONNECTION_ERROR);
           return;
         }
 
@@ -82,20 +96,20 @@ export default function TurnView({
           if (event.type === "sources") setSources(event.sources);
           if (event.type === "model") setModel(event.name);
           if (event.type === "text") setAnswer((text) => text + event.text);
-          if (event.type === "error") return setError(event.error);
+          if (event.type === "error") return fail(event.error);
           if (event.type === "insights") setInsights(event.insights);
           if (event.type === "done") {
             isComplete = true;
             setIsDone(true);
-            onAnswered?.();
+            onStatus("answered");
           }
         }
-        if (!isComplete) setError(CONNECTION_ERROR);
+        if (!isComplete) fail(CONNECTION_ERROR);
       } catch {
-        if (!signal.aborted && !isComplete) setError(CONNECTION_ERROR);
+        if (!signal.aborted && !isComplete) fail(CONNECTION_ERROR);
       }
     },
-    [searchId, onAnswered],
+    [searchId, onStatus],
   );
 
   const needsAnswer = turn.answer === null;
@@ -151,25 +165,40 @@ export default function TurnView({
       <div
         ref={container}
         className={cn(
-          "relative grid items-start gap-6",
-          !isDirect && "lg:grid-cols-[minmax(0,1fr)_18rem]",
+          "relative grid items-start gap-x-14 gap-y-8",
+          isDirect
+            ? cn("max-w-3xl", isCentered && "mx-auto")
+            : "lg:grid-cols-[minmax(0,1fr)_19rem]",
         )}
       >
-        <article className="space-y-6 rounded-3xl border bg-card p-5 shadow-soft md:p-8">
-          <h2 className="text-2xl leading-tight font-extrabold tracking-tight text-balance break-words md:text-[2rem]">
-            {turn.question}
-          </h2>
-          {isWorking && !answer && (
-            <p
-              role="status"
-              className="animate-pulse text-muted-foreground motion-reduce:animate-none"
-            >
+        <article className="rise min-w-0 space-y-7">
+          <header className="space-y-4">
+            <p className="flex w-fit items-center gap-2 rounded-full bg-accent px-3.5 py-1.5 text-sm font-semibold text-accent-foreground">
+              {isDirect ? (
+                <Sparkles aria-hidden className="size-4" />
+              ) : (
+                <Globe aria-hidden className="size-4" />
+              )}
               {isDirect
-                ? "Thinking…"
+                ? "Direct answer"
                 : sources.length > 0
-                  ? `Reading ${sources.length} sources…`
-                  : "Searching the web…"}
+                  ? `Web search, ${sources.length} sources`
+                  : "Web search"}
             </p>
+            <h2
+              className={cn(
+                "leading-[1.12] font-extrabold tracking-[-0.035em] text-balance break-words",
+                // A long question is easier to read a little smaller.
+                turn.question.length > 120
+                  ? "text-2xl md:text-3xl"
+                  : "text-3xl md:text-[2.75rem]",
+              )}
+            >
+              {turn.question}
+            </h2>
+          </header>
+          {isWorking && !answer && (
+            <AnswerProgress isDirect={isDirect} sourceCount={sources.length} />
           )}
           {answer && <AnswerMarkdown answer={answer} />}
           {insights?.disagreement && (
@@ -179,21 +208,25 @@ export default function TurnView({
             />
           )}
           <SourceList sources={sources} />
-          {isDone && !isDirect && model && (
-            <p className="text-sm text-muted-foreground">
-              Written by {model} from the sources above.
-            </p>
+          {isDone && (
+            <div className="flex flex-wrap items-center justify-between gap-x-6 border-t pt-3">
+              <CopyAnswer answer={answer} sources={sources} />
+              {model && (
+                <p className="text-sm text-muted-foreground">
+                  Written by {model}
+                </p>
+              )}
+            </div>
           )}
           {error && (
             <div
               role="alert"
-              className="space-y-2 text-sm font-medium text-destructive"
+              className="space-y-3 rounded-2xl border border-destructive/40 bg-card p-5 font-medium"
             >
               <p>{error}</p>
               {canRetry && (
                 <Button
                   variant="outline"
-                  size="sm"
                   onClick={() => void loadAnswer(new AbortController().signal)}
                 >
                   Try again

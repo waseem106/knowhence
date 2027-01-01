@@ -11,6 +11,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import Logo from "./Logo";
+import RecentSearches from "./RecentSearches";
 
 const links = [
   { title: "Home", icon: House, path: "/" },
@@ -33,7 +34,9 @@ function NavLinks({ variant }: { variant: "side" | "tabs" }) {
               ? "min-h-12 gap-3 rounded-xl px-4"
               : "min-h-14 flex-col justify-center gap-1 text-xs",
             isActive && "font-semibold text-white",
-            isActive && variant === "side" && "bg-primary"
+            isActive &&
+              variant === "side" &&
+              "bg-linear-to-r from-[#5b3df0] to-[#7c5cff] shadow-[0_10px_28px_-12px_#7c5cff]"
           )}
         >
           <span
@@ -97,7 +100,7 @@ function PhoneAccount() {
 export default function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-svh flex-col md:flex-row">
-      <aside className="sticky top-0 hidden h-svh w-60 shrink-0 flex-col gap-8 bg-shell px-4 py-6 text-white [--logo:#8f78ff] md:flex">
+      <aside className="sticky top-0 hidden h-svh w-64 shrink-0 flex-col gap-7 border-r border-white/6 bg-shell px-4 py-6 text-white [--logo:#8f78ff] md:flex">
         <Link href="/" className="px-3 text-2xl">
           <Logo />
         </Link>
@@ -106,6 +109,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <NavLinks variant="side" />
           </ul>
         </nav>
+        <RecentSearches />
         <div className="mt-auto">
           <Account />
         </div>

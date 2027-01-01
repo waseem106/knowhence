@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { DELETE as deleteRoute } from "@/app/api/searches/route";
+import { DELETE as deleteRoute, GET as recentRoute } from "@/app/api/searches/route";
 import { countQuestionsLeft } from "@/lib/rateLimit";
 import { listOwnSearches } from "@/lib/searches";
 import { getVisitor } from "@/lib/visitor";
@@ -156,4 +156,19 @@ test("counts the questions left today", async () => {
   expect(await left()).toBe(3);
   await createSearch();
   expect(await left()).toBe(2);
+});
+
+test("recent questions are the newest 7 of the signed-in user", async () => {
+  const recent = async () => (await (await recentRoute()).json()).searches;
+  const ids: string[] = [];
+  for (let index = 1; index <= 8; index++) ids.push(await createSearch(`Question ${index}`));
+
+  expect(await recent()).toEqual(
+    ids
+      .map((id, index) => ({ id, title: `Question ${index + 1}` }))
+      .reverse()
+      .slice(0, 7)
+  );
+  signIn("bob");
+  expect(await recent()).toEqual([]);
 });

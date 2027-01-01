@@ -1,11 +1,10 @@
 import { DAILY_LIMITS } from "@/lib/rateLimit";
 import HomeSearch from "./_components/HomeSearch";
-import { Waves } from "./_components/Illustrations";
 
 export default function Home() {
   return (
-    <main className="isolate flex-1 overflow-hidden">
-      <Waves />
+    <main className="isolate flex flex-1 flex-col overflow-hidden">
+      <div aria-hidden className="ambient absolute inset-0 -z-10" />
       <HomeSearch
         freeQuestions={{
           web: DAILY_LIMITS.web.guest,

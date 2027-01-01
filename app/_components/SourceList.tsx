@@ -12,7 +12,7 @@ export default function SourceList({ sources }: { sources: Source[] }) {
               href={source.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex h-full gap-3 rounded-2xl border p-3.5 text-[0.9375rem] leading-snug hover:border-primary"
+              className="flex h-full gap-3 rounded-2xl border bg-card/70 p-3.5 text-[0.9375rem] leading-snug hover:border-primary"
             >
               <span className="citation shrink-0" aria-hidden>
                 {index + 1}
