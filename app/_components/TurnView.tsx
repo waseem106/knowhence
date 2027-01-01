@@ -93,19 +93,21 @@ export default function TurnView({
   const isWorking = !isDone && !error;
 
   return (
-    <article className="space-y-4">
-      <h2 className="text-2xl font-semibold break-words">{turn.question}</h2>
-      <SourceList sources={sources} />
+    <article className="space-y-6 rounded-3xl border bg-card p-5 shadow-soft md:p-8">
+      <h2 className="text-2xl leading-tight font-extrabold tracking-tight text-balance break-words md:text-[2rem]">
+        {turn.question}
+      </h2>
       {isWorking && !answer && (
-        <p role="status" className="animate-pulse text-gray-500">
+        <p role="status" className="animate-pulse text-muted-foreground motion-reduce:animate-none">
           {sources.length > 0
             ? `Reading ${sources.length} sources…`
             : "Searching the web…"}
         </p>
       )}
       {answer && <AnswerMarkdown answer={answer} sources={sources} />}
+      <SourceList sources={sources} />
       {error && (
-        <div role="alert" className="space-y-2 text-sm text-red-600">
+        <div role="alert" className="space-y-2 text-sm font-medium text-destructive">
           <p>{error}</p>
           {canRetry && (
             <Button

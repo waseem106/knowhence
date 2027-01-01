@@ -11,6 +11,7 @@ export default function SearchThread({
   searchId: string;
   initialTurns: TurnData[];
 }) {
+  const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState(initialTurns);
   const [isAnswered, setIsAnswered] = useState(
     initialTurns.at(-1)?.answer !== null
@@ -24,18 +25,19 @@ export default function SearchThread({
     }
   }, [turns.length, initialTurns.length]);
 
-  const onAsk = async (question: string) => {
+  const onAsk = async (text: string) => {
     const turn = await postQuestion<TurnData>(
       `/api/searches/${searchId}/turns`,
-      question
+      text
     );
+    setQuestion("");
     setIsAnswered(false);
     setTurns((current) => [...current, turn]);
   };
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-5">
-      <div className="flex-1 space-y-10 pb-10">
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-6 md:px-9">
+      <div className="flex-1 space-y-8 pb-8">
         {turns.map((turn, index) => (
           <div
             key={turn.id}
@@ -52,8 +54,13 @@ export default function SearchThread({
         ))}
       </div>
       {isAnswered && (
-        <div className="sticky bottom-0 bg-background pb-5">
-          <QuestionForm placeholder="Ask a follow-up" onAsk={onAsk} />
+        <div className="sticky bottom-20 z-10 pb-4 md:bottom-0 md:pb-6">
+          <QuestionForm
+            placeholder="Ask a follow-up"
+            value={question}
+            onChange={setQuestion}
+            onAsk={onAsk}
+          />
         </div>
       )}
     </main>
