@@ -47,7 +47,7 @@ test("a direct follow-up knows the conversation, without a rewrite", async () =>
   });
 });
 
-test("a direct answer can be checked with web search", async () => {
+test("the same question can be asked again with web search", async () => {
   const calls = fakeProviders();
   const id = await createAnsweredSearch("What is a closure?", false);
   expect((await requestFollowUp(id, "What is a closure?", true)).status).toBe(201);

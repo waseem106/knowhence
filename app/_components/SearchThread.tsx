@@ -39,8 +39,7 @@ export default function SearchThread({
   };
 
   const form = useRef<QuestionFormHandle>(null);
-  const onAskNext: QuestionFormHandle["ask"] = (question, webSearch) =>
-    form.current?.ask(question, webSearch);
+  const onAskNext = (question: string) => form.current?.ask(question);
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-6 md:px-9">

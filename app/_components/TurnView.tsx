@@ -1,6 +1,5 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { readAnswerStream } from "@/lib/readAnswerStream";
 import { cn } from "@/lib/utils";
@@ -8,7 +7,6 @@ import type { AnswerMode, Insights, Source } from "@/model/SearchInput";
 import AnswerMarkdown from "./AnswerMarkdown";
 import { type Citation, CitationContext, readClaim } from "./CitationContext";
 import { Disagreement, NextQuestions, QuickFacts } from "./InsightViews";
-import type { QuestionFormHandle } from "./QuestionForm";
 import SourceList from "./SourceList";
 import SourcePanel from "./SourcePanel";
 import SourceThread from "./SourceThread";
@@ -37,7 +35,7 @@ export default function TurnView({
   turn: TurnData;
   onAnswered?: () => void;
   /** Only the newest answer suggests what to ask next. */
-  onAskNext?: QuestionFormHandle["ask"];
+  onAskNext?: (question: string) => void;
 }) {
   const [answer, setAnswer] = useState(turn.answer ?? "");
   const [model, setModel] = useState(turn.model);
@@ -181,23 +179,6 @@ export default function TurnView({
             />
           )}
           <SourceList sources={sources} />
-          {isDone && isDirect && (
-            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl bg-accent px-5 py-4">
-              <p className="text-[0.9375rem] font-medium">
-                {`Written by ${model ?? "AI"} from what it has learned. It has no sources, so check anything important.`}
-              </p>
-              {onAskNext && (
-                <button
-                  type="button"
-                  onClick={() => onAskNext(turn.question, true)}
-                  className="flex min-h-11 items-center gap-2 rounded-xl border border-primary bg-card px-4 text-[0.9375rem] font-semibold text-accent-foreground hover:bg-primary hover:text-primary-foreground"
-                >
-                  <Globe aria-hidden className="size-4.5" />
-                  Check with web search
-                </button>
-              )}
-            </div>
-          )}
           {isDone && !isDirect && model && (
             <p className="text-sm text-muted-foreground">
               Written by {model} from the sources above.

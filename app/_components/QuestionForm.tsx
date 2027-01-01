@@ -25,8 +25,8 @@ class QuestionError extends Error {
 }
 
 export interface QuestionFormHandle {
-  /** Asks a question for the reader. Uses the web search switch by default. */
-  ask: (question: string, webSearch?: boolean) => void;
+  /** Asks a question for the reader, with the web search switch as it is. */
+  ask: (question: string) => void;
 }
 
 export default function QuestionForm({
@@ -50,14 +50,14 @@ export default function QuestionForm({
   const input = useRef<HTMLInputElement>(null);
   const path = usePathname();
 
-  const ask = async (text: string, useWeb = webSearch) => {
+  const ask = async (text: string) => {
     if (!text.trim() || isSubmitting) return;
     // Stays in the box, so nothing is lost if it can't be sent.
     setQuestion(text);
     setIsSubmitting(true);
     setError(null);
     try {
-      await onAsk(text, useWeb);
+      await onAsk(text, webSearch);
     } catch (error) {
       setError(
         error instanceof QuestionError ? error : new QuestionError(FALLBACK_ERROR)
@@ -68,7 +68,7 @@ export default function QuestionForm({
   };
 
   useImperativeHandle(ref, () => ({
-    ask: (text, useWeb) => void ask(text, useWeb),
+    ask: (text) => void ask(text),
   }));
 
   const onSubmit = (event: FormEvent) => {
