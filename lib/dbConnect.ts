@@ -1,5 +1,10 @@
+import mongoose from "mongoose";
 
-import mongoose from 'mongoose';
+// Next.js reloads modules in development and reuses them between serverless
+// requests, so the connection is kept on globalThis and shared.
+const globalCache = globalThis as typeof globalThis & {
+  mongooseConnection?: Promise<typeof mongoose>;
+};
 
 export async function dbConnect() {
   const uri = process.env.DB_URI;
@@ -7,19 +12,16 @@ export async function dbConnect() {
     throw new Error("Missing DB_URI environment variable");
   }
 
-  try {
-    const connection = await mongoose.connect(uri, {
-      dbName: 'Perplexity',
-      bufferCommands: false,
-    });
+  globalCache.mongooseConnection ??= mongoose.connect(uri, {
+    dbName: process.env.DB_NAME ?? "Perplexity",
+    bufferCommands: false,
+  });
 
-    if (connection.connections[0].readyState === 1) {
-      console.log("Database connected");
-    } else {
-      console.log("Failed to connect to database");
-    }
+  try {
+    return await globalCache.mongooseConnection;
   } catch (error) {
-    console.error("DB connection error:", error);
+    // Let the next request try again instead of reusing the failed attempt.
+    globalCache.mongooseConnection = undefined;
     throw error;
   }
 }
