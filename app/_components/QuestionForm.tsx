@@ -119,7 +119,13 @@ export default function QuestionForm({
               : "text-muted-foreground hover:border-primary"
           )}
         >
-          <Globe aria-hidden className="size-4.5" />
+          <span className="relative">
+            <Globe aria-hidden className="size-4.5" />
+            {!webSearch && (
+              // A line through the globe, so "off" doesn't rely on colour.
+              <span className="absolute top-1/2 -left-0.5 h-0.5 w-5.5 -rotate-45 rounded-full bg-current ring-2 ring-card" />
+            )}
+          </span>
           <span className="max-sm:hidden">Web search</span>
         </button>
         <button
