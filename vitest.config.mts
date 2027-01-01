@@ -14,7 +14,7 @@ export default defineConfig({
     env: {
       // Tests use their own database and never read the app's DB_URI.
       DB_URI: process.env.TEST_DB_URI ?? "mongodb://127.0.0.1:27017",
-      DB_NAME: "perplexity-test",
+      DB_NAME: "knowhence-test",
       GEMINI_API_KEY: "test-key",
       TAVILY_API_KEY: "test-key",
     },

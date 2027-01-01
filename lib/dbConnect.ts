@@ -13,6 +13,7 @@ export async function dbConnect() {
   }
 
   globalCache.mongooseConnection ??= mongoose.connect(uri, {
+    // Named before the app was. Renaming it would leave existing users behind.
     dbName: process.env.DB_NAME ?? "Perplexity",
     bufferCommands: false,
   });
