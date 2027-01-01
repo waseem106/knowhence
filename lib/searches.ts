@@ -9,7 +9,7 @@ import {
 
 const MAX_ATTEMPTS = 3;
 const MAX_TURNS = 20;
-const LIBRARY_PAGE_SIZE = 20;
+const HISTORY_PAGE_SIZE = 20;
 /** Longer than a request can run, so only abandoned work is picked up again. */
 const CLAIM_EXPIRES_MS = 90_000;
 
@@ -127,16 +127,16 @@ export async function listOwnSearches(page: number) {
   const found = await SearchInput.find(ownerOf(visitor))
     .select("searchInput updatedAt turns._id")
     .sort({ updatedAt: -1, _id: -1 })
-    .skip((page - 1) * LIBRARY_PAGE_SIZE)
-    .limit(LIBRARY_PAGE_SIZE + 1)
+    .skip((page - 1) * HISTORY_PAGE_SIZE)
+    .limit(HISTORY_PAGE_SIZE + 1)
     .lean();
   return {
-    searches: found.slice(0, LIBRARY_PAGE_SIZE).map((search) => ({
+    searches: found.slice(0, HISTORY_PAGE_SIZE).map((search) => ({
       id: search._id.toString(),
       title: search.searchInput,
       updatedAt: search.updatedAt,
       questionCount: Math.max(search.turns?.length ?? 0, 1),
     })),
-    hasMore: found.length > LIBRARY_PAGE_SIZE,
+    hasMore: found.length > HISTORY_PAGE_SIZE,
   };
 }

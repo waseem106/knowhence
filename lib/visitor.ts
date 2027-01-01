@@ -26,7 +26,7 @@ export async function getVisitor(): Promise<Visitor | null> {
 
   if (user) {
     if (guestId) {
-      // Searches made before signing up move into the user's Library.
+      // Searches made before signing up move into the user's history.
       await SearchInput.updateMany(
         { guestId },
         { $set: { user: user._id }, $unset: { guestId: 1 } },

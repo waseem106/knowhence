@@ -120,7 +120,7 @@ test("guests can't open each other's searches", async () => {
   expect(calls.search).toHaveLength(0);
 });
 
-test("a guest's searches move to their Library when they sign up", async () => {
+test("a guest's searches move to their history when they sign up", async () => {
   fakeProviders();
   const id = await createAnsweredSearch("Asked as a guest");
   expect((await listOwnSearches(1)).searches).toEqual([]);

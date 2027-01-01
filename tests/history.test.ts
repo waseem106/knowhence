@@ -74,7 +74,7 @@ test("nobody else can add a follow-up", async () => {
   expect((await SearchInput.findById(id))!.turns).toHaveLength(1);
 });
 
-test("the Library lists only your own searches, most recent first", async () => {
+test("the history lists only your own searches, most recent first", async () => {
   fakeProviders();
   const first = await createAnsweredSearch("First");
   await createAnsweredSearch("Second");
@@ -94,7 +94,7 @@ test("the Library lists only your own searches, most recent first", async () => 
   expect((await listOwnSearches(1)).searches).toEqual([]);
 });
 
-test("the Library is split into pages", async () => {
+test("the history is split into pages", async () => {
   await createSearch("Newest");
   const { user } = (await SearchInput.findOne())!;
   await SearchInput.insertMany(
