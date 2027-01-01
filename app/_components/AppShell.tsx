@@ -5,7 +5,7 @@ import {
   UserButton,
   useUser,
 } from "@clerk/nextjs";
-import { Clock, House } from "lucide-react";
+import { Clock, House, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -15,6 +15,7 @@ import Logo from "./Logo";
 const links = [
   { title: "Home", icon: House, path: "/" },
   { title: "History", icon: Clock, path: "/history" },
+  { title: "Settings", icon: SlidersHorizontal, path: "/settings" },
 ];
 
 function NavLinks({ variant }: { variant: "side" | "tabs" }) {

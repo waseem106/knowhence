@@ -4,6 +4,7 @@ const isPublicRoute = createRouteMatcher([
   '/sign-in(.*)',
   '/sign-up(.*)',
   '/',
+  '/settings',
   // Guests can open their own searches. The page checks who owns them.
   '/search(.*)',
   // API routes check the visitor themselves so they can answer with JSON.

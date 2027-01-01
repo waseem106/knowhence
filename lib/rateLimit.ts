@@ -21,12 +21,15 @@ function endOfDay() {
   return end;
 }
 
+const counterId = (name: string) =>
+  `${name}:${endOfDay().toISOString().slice(0, 10)}`;
+
 /** Counts one use. The count is a single database operation, so it can't be raced. */
 async function isWithinLimit(name: string, limit: number) {
   const expiresAt = endOfDay();
   const increment = () =>
     RateLimit.findOneAndUpdate(
-      { _id: `${name}:${expiresAt.toISOString().slice(0, 10)}` },
+      { _id: counterId(name) },
       { $inc: { count: 1 }, $setOnInsert: { expiresAt } },
       { upsert: true, returnDocument: "after" }
     );
@@ -68,23 +71,35 @@ function limitReached(code: "guest_limit" | "user_limit", error: string) {
   );
 }
 
+const personalLimit = (visitor: Visitor) =>
+  visitor.user
+    ? { name: `user:${visitor.user._id}`, limit: DAILY_LIMITS.user }
+    : { name: `guest:${visitor.guestId}`, limit: DAILY_LIMITS.guest };
+
+/** A guest who hasn't asked anything yet has no visitor record. */
+export async function countQuestionsLeft(visitor: Visitor | null) {
+  if (!visitor) return { left: DAILY_LIMITS.guest, limit: DAILY_LIMITS.guest };
+  const { name, limit } = personalLimit(visitor);
+  const counter = await RateLimit.findById(counterId(name));
+  return { left: Math.max(limit - (counter?.count ?? 0), 0), limit };
+}
+
 /** Counts a question. Returns a response to send if the limit is reached. */
 export async function chargeQuestion(visitor: Visitor, req: Request) {
-  if (visitor.user) {
-    return (await isWithinLimit(`user:${visitor.user._id}`, DAILY_LIMITS.user))
-      ? null
-      : limitReached(
+  const { name, limit } = personalLimit(visitor);
+  if (!(await isWithinLimit(name, limit))) {
+    return visitor.user
+      ? limitReached(
           "user_limit",
-          `You've reached today's limit of ${DAILY_LIMITS.user} questions. Please come back tomorrow.`
+          `You've reached today's limit of ${limit} questions. Please come back tomorrow.`
+        )
+      : limitReached(
+          "guest_limit",
+          `You've used today's ${limit} free questions. Sign up for free to keep going.`
         );
   }
+  if (visitor.user) return null;
 
-  if (!(await isWithinLimit(`guest:${visitor.guestId}`, DAILY_LIMITS.guest))) {
-    return limitReached(
-      "guest_limit",
-      `You've used today's ${DAILY_LIMITS.guest} free questions. Sign up for free to keep going.`
-    );
-  }
   if (
     !(await isWithinLimit(`network:${networkKey(req)}`, DAILY_LIMITS.network)) ||
     !(await isWithinLimit("all-guests", DAILY_LIMITS.allGuests))
