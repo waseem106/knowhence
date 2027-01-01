@@ -1,60 +1,31 @@
-import mongoose from "mongoose";
-import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
-
-vi.mock("@clerk/nextjs/server", async () =>
-  (await import("./session")).clerkServerMock
-);
-
-import { POST } from "@/app/api/searchinput/route";
-import { dbConnect } from "@/lib/dbConnect";
+import { expect, test, vi } from "vitest";
 import { getOwnSearch } from "@/lib/searches";
+import { getVisitor } from "@/lib/visitor";
 import { SearchInput } from "@/model/SearchInput";
 import { User } from "@/model/User";
+import { createSearch, postSearch, requestSearch } from "./requests";
 import { session, signIn } from "./session";
 
-function ask(body: unknown) {
-  return POST(
-    new Request("http://localhost/api/searchinput", {
-      method: "POST",
-      body: typeof body === "string" ? body : JSON.stringify(body),
-    })
-  );
+async function openSearch(id: string) {
+  const visitor = await getVisitor();
+  return visitor && getOwnSearch(id, visitor);
 }
 
-beforeAll(async () => {
-  await dbConnect();
-  await User.init();
+test.each([
+  ["not json"],
+  [{}],
+  [{ searchInput: "   " }],
+  [{ searchInput: "a".repeat(2001) }],
+  [{ searchInput: { $ne: "" } }],
+])("rejects invalid input %#", async (body) => {
+  signIn("alice");
+  expect((await postSearch(body)).status).toBe(400);
 });
-
-beforeEach(async () => {
-  signIn(null);
-  await User.deleteMany({});
-  await SearchInput.deleteMany({});
-});
-
-afterAll(async () => {
-  await mongoose.connection.dropDatabase();
-  await mongoose.disconnect();
-});
-
-test("rejects a search when nobody is signed in", async () => {
-  const res = await ask({ searchInput: "hello" });
-  expect(res.status).toBe(401);
-  expect(await SearchInput.countDocuments()).toBe(0);
-});
-
-test.each([["not json"], [{}], [{ searchInput: "   " }], [{ searchInput: "a".repeat(2001) }], [{ searchInput: { $ne: "" } }]])(
-  "rejects invalid input %#",
-  async (body) => {
-    signIn("alice");
-    expect((await ask(body)).status).toBe(400);
-  }
-);
 
 test("saves a new user once, on their first search", async () => {
   signIn("alice");
-  expect((await ask({ searchInput: "first" })).status).toBe(201);
-  expect((await ask({ searchInput: "second" })).status).toBe(201);
+  expect((await requestSearch("first")).status).toBe(201);
+  expect((await requestSearch("second")).status).toBe(201);
 
   const users = await User.find();
   expect(users).toHaveLength(1);
@@ -68,9 +39,7 @@ test("saves a new user once, on their first search", async () => {
 
 test("creates one user when the first requests arrive together", async () => {
   signIn("alice");
-  const results = await Promise.all(
-    ["a", "b", "c", "d"].map((searchInput) => ask({ searchInput }))
-  );
+  const results = await Promise.all(["a", "b", "c", "d"].map(requestSearch));
   expect(results.map((res) => res.status)).toEqual([201, 201, 201, 201]);
   expect(await User.countDocuments()).toBe(1);
 });
@@ -78,7 +47,7 @@ test("creates one user when the first requests arrive together", async () => {
 test("links a user saved before clerkId existed", async () => {
   const old = await User.create({ name: "Old", email: "old@example.test" });
   signIn("alice", "old@example.test");
-  await ask({ searchInput: "hello" });
+  await requestSearch("hello");
 
   const users = await User.find();
   expect(users).toHaveLength(1);
@@ -92,34 +61,36 @@ test("does not link an account through an unverified email", async () => {
   signIn("mallory", "victim@example.test");
   session.verified = false;
 
-  expect((await ask({ searchInput: "hello" })).status).toBe(500);
+  expect((await requestSearch("hello")).status).toBe(500);
   expect((await User.findOne())?.clerkId).toBeUndefined();
 });
 
-test("ignores a user id sent by the browser", async () => {
+test("ignores owner ids sent by the browser", async () => {
   const victim = await User.create({ name: "V", email: "victim@example.test" });
   signIn("mallory");
-  await ask({ searchInput: "hello", user: victim.id });
+  await postSearch({ searchInput: "hello", user: victim.id, guestId: "x" });
 
   const mallory = await User.findOne({ clerkId: "mallory" });
-  expect((await SearchInput.findOne())?.user.toString()).toBe(mallory?.id);
+  const search = await SearchInput.findOne();
+  expect(search?.user?.toString()).toBe(mallory?.id);
+  expect(search?.guestId).toBeUndefined();
 });
 
 test("keeps the same question separate for two users", async () => {
   signIn("alice");
-  const alice = await (await ask({ searchInput: "same question" })).json();
+  const alice = await createSearch("same question");
   signIn("bob");
-  const bob = await (await ask({ searchInput: "same question" })).json();
+  const bob = await createSearch("same question");
 
-  expect(bob._id).not.toBe(alice._id);
-  expect(await getOwnSearch(alice._id)).toBeNull();
-  expect((await getOwnSearch(bob._id))?.searchInput).toBe("same question");
+  expect(bob).not.toBe(alice);
+  expect(await openSearch(alice)).toBeNull();
+  expect((await openSearch(bob))?.searchInput).toBe("same question");
 });
 
 test("returns nothing for bad ids and signed-out visitors", async () => {
   signIn("alice");
-  const { _id } = await (await ask({ searchInput: "hello" })).json();
-  expect(await getOwnSearch("not-an-id")).toBeNull();
+  const id = await createSearch();
+  expect(await openSearch("not-an-id")).toBeNull();
   signIn(null);
-  expect(await getOwnSearch(_id)).toBeNull();
+  expect(await openSearch(id)).toBeNull();
 });

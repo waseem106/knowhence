@@ -1,48 +1,17 @@
-import mongoose from "mongoose";
-import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
-
-vi.mock("@clerk/nextjs/server", async () =>
-  (await import("./session")).clerkServerMock
-);
-vi.mock("next/server", async (original) => ({
-  ...(await original<typeof import("next/server")>()),
-  after: (work: () => Promise<unknown>) => void work(),
-}));
-
-import { dbConnect } from "@/lib/dbConnect";
+import { beforeEach, expect, test, vi } from "vitest";
 import { listOwnSearches } from "@/lib/searches";
 import { SearchInput } from "@/model/SearchInput";
-import { User } from "@/model/User";
 import { fakeProviders } from "./providers";
-import { createSearch, readEvents, requestAnswer, requestFollowUp } from "./requests";
+import {
+  createAnsweredSearch,
+  createSearch,
+  readEvents,
+  requestAnswer,
+  requestFollowUp,
+} from "./requests";
 import { signIn } from "./session";
 
-async function createAnsweredSearch(question?: string) {
-  const id = await createSearch(question);
-  await readEvents(await requestAnswer(id));
-  return id;
-}
-
-beforeAll(async () => {
-  await dbConnect();
-  await User.init();
-});
-
-beforeEach(async () => {
-  signIn("alice");
-  await User.deleteMany({});
-  await SearchInput.deleteMany({});
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
-
-afterAll(async () => {
-  await mongoose.connection.dropDatabase();
-  await mongoose.disconnect();
-});
+beforeEach(() => signIn("alice"));
 
 test("a follow-up is searched as a standalone question, with its history", async () => {
   const calls = fakeProviders({ rewrittenQuery: "who invented webhooks" });

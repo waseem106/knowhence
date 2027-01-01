@@ -1,47 +1,14 @@
-import mongoose from "mongoose";
-import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
-
-vi.mock("@clerk/nextjs/server", async () =>
-  (await import("./session")).clerkServerMock
-);
-const background = vi.hoisted(() => [] as Promise<unknown>[]);
-vi.mock("next/server", async (original) => ({
-  ...(await original<typeof import("next/server")>()),
-  after: (work: () => Promise<unknown>) => background.push(work()),
-}));
-
-import { dbConnect } from "@/lib/dbConnect";
+import { beforeEach, expect, test, vi } from "vitest";
 import { SearchInput } from "@/model/SearchInput";
 import { User } from "@/model/User";
 import { fakeProviders, geminiDone, geminiError, geminiText } from "./providers";
 import { createSearch, readEvents, requestAnswer } from "./requests";
-import { signIn } from "./session";
+import { background, signIn } from "./session";
 
 const lastTurn = async (id: string) =>
   (await SearchInput.findById(id))!.turns.at(-1)!;
 
-beforeAll(async () => {
-  await dbConnect();
-  await User.init();
-});
-
-beforeEach(async () => {
-  background.length = 0;
-  signIn("alice");
-  await User.deleteMany({});
-  await SearchInput.deleteMany({});
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
-  vi.restoreAllMocks();
-});
-
-afterAll(async () => {
-  await mongoose.connection.dropDatabase();
-  await mongoose.disconnect();
-});
+beforeEach(() => signIn("alice"));
 
 test.each([1000, 7, 1])(
   "streams sources then text, and saves them (chunks of %i bytes)",
