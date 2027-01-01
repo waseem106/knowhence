@@ -16,23 +16,41 @@ export const tavilyResults = [
   { title: "Page two", url: "https://two.test/b", content: "Second fact." },
 ];
 
+interface GeminiCall {
+  input: string;
+  system_instruction: string;
+  store: boolean;
+}
+
 /** Replaces fetch with fake Tavily and Gemini servers and records the calls. */
 export function fakeProviders({
   results = tavilyResults as object[],
   searchStatus = 200,
   gemini = geminiThought + geminiText("Hello [1]") + geminiText(" world [2].") + geminiDone,
   geminiStatus = 200,
+  rewrittenQuery = "a standalone query",
+  rewriteStatus = 200,
   chunkSize = 1000,
   wait = Promise.resolve() as Promise<unknown>,
 } = {}) {
-  const calls = { search: [] as string[], gemini: [] as { input: string; system_instruction: string; store: boolean }[] };
+  const calls = {
+    search: [] as string[],
+    gemini: [] as GeminiCall[],
+    rewrites: [] as GeminiCall[],
+  };
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     const body = JSON.parse(String(init.body));
     if (url.includes("tavily")) {
       calls.search.push(body.query);
       return Response.json({ results }, { status: searchStatus });
     }
-    calls.gemini.push(body);
+    const isRewrite = body.system_instruction.startsWith("Rewrite");
+    (isRewrite ? calls.rewrites : calls.gemini).push(body);
+    if (isRewrite) {
+      return new Response(geminiText(`${rewrittenQuery}\n`) + geminiDone, {
+        status: rewriteStatus,
+      });
+    }
     await wait;
     const bytes = encoder.encode(gemini);
     return new Response(

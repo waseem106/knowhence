@@ -10,36 +10,12 @@ vi.mock("next/server", async (original) => ({
   after: (work: () => Promise<unknown>) => background.push(work()),
 }));
 
-import { POST as answerRoute } from "@/app/api/searches/[id]/answer/route";
-import { POST as createRoute } from "@/app/api/searchinput/route";
 import { dbConnect } from "@/lib/dbConnect";
-import { readAnswerStream, type StreamEvent } from "@/lib/readAnswerStream";
 import { SearchInput } from "@/model/SearchInput";
 import { User } from "@/model/User";
 import { fakeProviders, geminiDone, geminiError, geminiText } from "./providers";
+import { createSearch, readEvents, requestAnswer } from "./requests";
 import { signIn } from "./session";
-
-async function createSearch(question = "What is a webhook?") {
-  const res = await createRoute(
-    new Request("http://localhost/api/searchinput", {
-      method: "POST",
-      body: JSON.stringify({ searchInput: question }),
-    })
-  );
-  return (await res.json())._id as string;
-}
-
-function requestAnswer(id: string) {
-  return answerRoute(new Request("http://localhost", { method: "POST" }), {
-    params: Promise.resolve({ id }),
-  });
-}
-
-async function readEvents(res: Response) {
-  const events: StreamEvent[] = [];
-  for await (const event of readAnswerStream(res.body!)) events.push(event);
-  return events;
-}
 
 const lastTurn = async (id: string) =>
   (await SearchInput.findById(id))!.turns.at(-1)!;
@@ -119,7 +95,10 @@ test("generates an answer once when two tabs ask together", async () => {
 
   const again = await requestAnswer(id);
   expect(again.status).toBe(409);
-  expect((await again.json()).code).toBe("answered");
+  expect(await again.json()).toMatchObject({
+    code: "answered",
+    turn: { answer: "Hello [1] world [2]." },
+  });
 });
 
 test("finishes and saves the answer when the visitor leaves", async () => {
