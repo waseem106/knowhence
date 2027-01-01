@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { SidebarProvider } from "@/components/ui/sidebar";
+import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import AppSidebar from "./_components/AppSidebar";
 import { ClerkProvider } from "@clerk/nextjs";
 
@@ -34,7 +34,8 @@ export default function RootLayout({
         <ClerkProvider>
           <SidebarProvider>
             <AppSidebar />
-            <div className="flex items-center justify-center w-full">
+            <div className="flex min-w-0 flex-1 flex-col">
+              <SidebarTrigger className="m-3" />
               {children}
             </div>
           </SidebarProvider>
