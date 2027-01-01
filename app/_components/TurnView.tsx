@@ -184,7 +184,7 @@ export default function TurnView({
             </div>
           )}
         </article>
-        <aside className="space-y-5 lg:sticky lg:top-6">
+        <aside className="grid gap-5 lg:sticky lg:top-6">
           {citation && citedSource && (
             <SourcePanel
               citation={citation}
