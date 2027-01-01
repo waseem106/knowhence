@@ -22,7 +22,7 @@ The name joins *know* and *whence*, an old word for "from where".
 
 - **Searches the web, then streams an answer** with numbered sources.
 - **Shows the sentence behind each citation.** The quote is copied from the page by code, so the model can't make it up.
-- **Adds quick facts**, and drops any whose numbers or words aren't in the source.
+- **Adds quick facts**, and drops any with a number that isn't in the source, or with mostly different words.
 - **Understands follow-ups.** "Who made it?" becomes a full search query before the web is searched.
 - **Works without an account.** If a guest signs up, their questions move into their history.
 - **Keeps a history** you can search and delete, with light and dark themes on desktop and phone.
