@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect } from "react";
+import React from "react";
 import {
   Sidebar,
   SidebarContent,
@@ -11,12 +11,12 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import Image from "next/image";
+import Link from "next/link";
 import { Compass, Library, LogIn, Search } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import logo from "@/public/logo.png";
 import {
-  SignInButton,
   SignOutButton,
   SignUpButton,
   UserButton,
@@ -49,14 +49,7 @@ const menuOptions = [
 function AppSidebar() {
 
   const path = usePathname();
-  // const {isSignedIn } = useUser();
-  const {user,isSignedIn,isLoaded}=useUser();
- 
-  useEffect(() => {
-    if (isLoaded) {
-      console.log(" User Details from the useUser hook:", user);
-    }
-  }, [user]);
+  const { isSignedIn } = useUser();
 
   return (
     <>
@@ -64,7 +57,6 @@ function AppSidebar() {
       <Sidebar>
         <SidebarHeader className="bg-[#eff0eb] flex p-5 ">
           <Image src={logo} alt="logo" width={150} height={170} />
-          {/* <Button onClick={myUser}>Cick me</Button> */}
         </SidebarHeader>
         <SidebarContent className="bg-[#eff0eb]">
           <SidebarGroup>
@@ -76,10 +68,10 @@ function AppSidebar() {
                       asChild
                       className={`p-5 hover:font-bold hover:bg-transparent 
                          ${path === menuItem.path && "font-bold"} `} >
-                      <a href={menuItem?.path}>
+                      <Link href={menuItem.path}>
                         <menuItem.icon className="w-8 h-8" />
                         <span className="text-lg">{menuItem.title}</span>
-                      </a>
+                      </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}
