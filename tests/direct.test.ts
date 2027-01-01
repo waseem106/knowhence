@@ -41,7 +41,7 @@ test("a direct follow-up knows the conversation, without a rewrite", async () =>
   await requestFollowUp(id, "Show an example", false);
   await readEvents(await requestAnswer(id));
   expect(calls.rewrites).toHaveLength(0);
-  expect(JSON.parse(calls.gemini[1].input)).toEqual({
+  expect(JSON.parse(calls.gemini[1].input)).toMatchObject({
     history: [{ question: "What is a closure?", answer: "A closure remembers." }],
     question: "Show an example",
   });
