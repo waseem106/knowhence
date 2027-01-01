@@ -3,7 +3,9 @@ import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
 const isPublicRoute = createRouteMatcher([
   '/sign-in(.*)',
   '/sign-up(.*)',
-  '/'
+  '/',
+  // API routes check the session themselves so they can answer 401 as JSON.
+  '/api(.*)',
 ])
 
 export default clerkMiddleware(async (auth, req) => {
@@ -11,9 +13,12 @@ export default clerkMiddleware(async (auth, req) => {
     await auth.protect()
   }
 })
+
 export const config = {
   matcher: [
-    // Only protect pages, not API routes
-    '/((?!_next|.*\\..*|api|trpc).*)',
+    // Every page, but not Next.js internals or static files
+    '/((?!_next|.*\\..*).*)',
+    // Every API route, so auth() works inside them
+    '/(api|trpc)(.*)',
   ],
 }

@@ -1,7 +1,7 @@
 "use client";
 import Image from "next/image";
 import logo from "@/public/logo.png";
-import React, { useContext, useState } from "react";
+import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -9,7 +9,6 @@ import {
   Atom,
   AudioLinesIcon,
   Cpu,
-  Ghost,
   Globe,
   Mic,
   Paperclip,
@@ -24,34 +23,39 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { AIModelsOption } from "@/services/shared";
-import { UserContext } from "@/context/UserContext";
-import { dbConnect } from "@/lib/dbConnect";
+import { useClerk, useUser } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 
 function ChatInputBox() {
-  const router=useRouter()
+  const router = useRouter();
+  const { isSignedIn } = useUser();
+  const { openSignIn } = useClerk();
   const [userSearchInput, setUserSearchInput] = useState("");
-  console.log(userSearchInput);
-  const {userDetails, setUserDetails}=useContext(UserContext)
-  console.log("User Details",userDetails._id)
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+
   const onSearchQuery = async () => {
+    if (!isSignedIn) {
+      // A modal keeps the typed question on the page behind it.
+      openSignIn();
+      return;
+    }
+
+    setIsSubmitting(true);
+    setErrorMessage("");
     try {
-    
-      const res=await fetch('/api/searchinput',{
-        method:"POST",
-        body:JSON.stringify({searchInput:userSearchInput,user:userDetails._id}),
-        headers:{
-          "Content-Type":"application/json"
-        },
-      })
-      if(!res.ok) throw new Error("Failed to save user input")
-      console.log("Response of input ",res)
-      const data=await res.json()
-      console.log(data)
-      router.push('/search/'+data._id)
-        
+      const res = await fetch("/api/searchinput", {
+        method: "POST",
+        body: JSON.stringify({ searchInput: userSearchInput }),
+        headers: { "Content-Type": "application/json" },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      router.push("/search/" + data._id);
     } catch (error) {
-      console.log("Error",error)
+      console.error("Failed to submit search", error);
+      setErrorMessage("Your question could not be sent. Please try again.");
+      setIsSubmitting(false);
     }
   };
 
@@ -116,7 +120,11 @@ function ChatInputBox() {
             <Globe className="text-gray-400 w-4 h-4" />
             <Paperclip className="text-gray-400 w-4 h-4" />
             <Mic className="text-gray-400 w-4 h-4" />
-            <Button onClick={onSearchQuery}>
+            <Button
+              onClick={onSearchQuery}
+              disabled={isSubmitting || !userSearchInput.trim()}
+              aria-label="Search"
+            >
               {!userSearchInput? 
                <AudioLinesIcon className="text-white w-4 h-4 " />
                :<ArrowRight/> 
@@ -125,6 +133,11 @@ function ChatInputBox() {
           </div>
         </div>
       </main>
+      {errorMessage && (
+        <p role="alert" className="text-sm text-red-600">
+          {errorMessage}
+        </p>
+      )}
     </div>
   );
 }
