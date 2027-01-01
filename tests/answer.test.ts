@@ -20,7 +20,7 @@ test.each([1000, 7, 1])(
     const id = await createSearch();
     const events = await readEvents(await requestAnswer(id));
 
-    expect(events.map((event) => event.type)).toEqual(["sources", "text", "text", "done"]);
+    expect(events.map((event) => event.type)).toEqual(["sources", "text", "text", "done", "insights"]);
     const turn = await lastTurn(id);
     expect(turn.answer).toBe("Héllo ✓ [1] world [2].");
     expect(turn.sources.map((source) => source.url)).toEqual(["https://one.test/a", "https://two.test/b"]);

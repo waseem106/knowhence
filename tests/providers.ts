@@ -30,6 +30,7 @@ export function fakeProviders({
   geminiStatus = 200,
   rewrittenQuery = "a standalone query",
   rewriteStatus = 200,
+  insights = "{}",
   chunkSize = 1000,
   wait = Promise.resolve() as Promise<unknown>,
 } = {}) {
@@ -37,12 +38,17 @@ export function fakeProviders({
     search: [] as string[],
     gemini: [] as GeminiCall[],
     rewrites: [] as GeminiCall[],
+    insights: [] as GeminiCall[],
   };
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     const body = JSON.parse(String(init.body));
     if (url.includes("tavily")) {
       calls.search.push(body.query);
       return Response.json({ results }, { status: searchStatus });
+    }
+    if (body.system_instruction.startsWith("You add short notes")) {
+      calls.insights.push(body);
+      return new Response(geminiText(insights) + geminiDone);
     }
     const isRewrite = body.system_instruction.startsWith("Rewrite");
     (isRewrite ? calls.rewrites : calls.gemini).push(body);

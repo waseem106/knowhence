@@ -28,7 +28,7 @@ test("a guest can search, get an answer and ask a follow-up", async () => {
   fakeProviders();
   const id = await createAnsweredSearch();
   expect((await requestFollowUp(id, "And then?")).status).toBe(201);
-  expect((await readEvents(await requestAnswer(id))).at(-1)?.type).toBe("done");
+  expect((await readEvents(await requestAnswer(id))).map((event) => event.type)).toContain("done");
   expect(await User.countDocuments()).toBe(0);
 });
 

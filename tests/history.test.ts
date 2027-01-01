@@ -38,7 +38,7 @@ test("uses the question as it is when rewriting fails", async () => {
   const calls = fakeProviders({ rewriteStatus: 500 });
   const id = await createAnsweredSearch();
   await requestFollowUp(id, "And polling?");
-  expect((await readEvents(await requestAnswer(id))).at(-1)?.type).toBe("done");
+  expect((await readEvents(await requestAnswer(id))).map((event) => event.type)).toContain("done");
   expect(calls.search.at(-1)).toBe("And polling?");
 });
 
