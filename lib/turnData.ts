@@ -6,7 +6,9 @@ export function toTurnData(turn: Turn): TurnData {
   return {
     id: turn._id.toString(),
     question: turn.question,
+    mode: turn.mode,
     answer: turn.answer ?? null,
+    model: turn.model ?? null,
     sources: turn.sources.map(({ title, url, content }) => ({
       title,
       url,

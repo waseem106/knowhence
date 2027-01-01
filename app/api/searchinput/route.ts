@@ -11,13 +11,13 @@ export async function POST(req: Request) {
 
   try {
     const visitor = (await getVisitor()) ?? (await createGuest());
-    const refusal = await chargeQuestion(visitor, req);
+    const refusal = await chargeQuestion(visitor, body.mode, req);
     if (refusal) return refusal;
 
     const search = await SearchInput.create({
       searchInput: body.question,
       ...ownerOf(visitor),
-      turns: [{ question: body.question }],
+      turns: [{ question: body.question, mode: body.mode }],
     });
     const res = NextResponse.json({ _id: search._id }, { status: 201 });
     rememberGuest(res, visitor);

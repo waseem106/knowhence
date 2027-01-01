@@ -17,11 +17,18 @@ export interface Insights {
   nextQuestions: string[];
 }
 
+/** "web" answers cite pages. "direct" answers come from the model alone. */
+export const answerModes = ["web", "direct"] as const;
+export type AnswerMode = (typeof answerModes)[number];
+
 /** One question and its answer. Only the last turn of a search can be unanswered. */
 export interface Turn {
   _id: mongoose.Types.ObjectId;
   question: string;
+  mode: AnswerMode;
   answer?: string;
+  /** The name of the AI model that wrote the answer. */
+  model?: string;
   sources: Source[];
   insights?: Insights;
   /** Set while an answer is being written, so it is never generated twice. */
@@ -51,7 +58,10 @@ const sourceSchema = new Schema<Source>(
 
 const turnSchema = new Schema<Turn>({
   question: { type: String, required: true },
+  // Questions saved before there was a choice all searched the web.
+  mode: { type: String, enum: answerModes, default: "web" },
   answer: String,
+  model: String,
   sources: { type: [sourceSchema], default: [] },
   insights: { type: Schema.Types.Mixed },
   startedAt: Date,

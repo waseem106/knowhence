@@ -25,7 +25,8 @@ const claimErrors = {
 };
 
 /**
- * Streams the answer as JSON lines: sources, text pieces, then done or error.
+ * Streams the answer as JSON lines: sources, the model's name, text pieces,
+ * then done or error.
  * Extra notes may follow once the answer is done.
  */
 export async function POST(
@@ -37,7 +38,7 @@ export async function POST(
   if (!search) {
     return NextResponse.json({ error: "Search not found" }, { status: 404 });
   }
-  if (!answersAreConfigured()) {
+  if (!answersAreConfigured(search.turns.at(-1)?.mode ?? "web")) {
     return NextResponse.json(
       { error: "Answers aren't switched on yet. Please check back soon." },
       { status: 503 }
@@ -69,20 +70,22 @@ export async function POST(
   const work = (async () => {
     let answer = "";
     let sources: Source[] = [];
+    let model: string | undefined;
     let isSaved = false;
     try {
       const signal = AbortSignal.timeout(ANSWER_TIMEOUT_MS);
       for await (const event of answerQuestion(
-        turn.question,
+        turn,
         previousTurns,
         signal
       )) {
         if (event.type === "sources") sources = event.sources;
+        else if (event.type === "model") model = event.name;
         else answer += event.text;
         void send(event);
       }
       if (!answer.trim()) throw new Error("The answer was empty");
-      await saveAnswer(search._id, turn._id, answer, sources);
+      await saveAnswer(search._id, turn._id, { answer, sources, model });
       isSaved = true;
       void send({ type: "done" });
 

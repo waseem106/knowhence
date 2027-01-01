@@ -21,9 +21,9 @@ export async function POST(
 
   // Checked first, so a question that can't be added isn't counted.
   if (canAddTurn(search)) {
-    const refusal = await chargeQuestion(visitor, req);
+    const refusal = await chargeQuestion(visitor, body.mode, req);
     if (refusal) return refusal;
-    const turn = await addTurn(search._id, body.question);
+    const turn = await addTurn(search._id, body.question, body.mode);
     if (turn) return NextResponse.json(toTurnData(turn), { status: 201 });
   }
   return NextResponse.json(
