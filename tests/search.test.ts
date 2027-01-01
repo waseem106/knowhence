@@ -1,35 +1,16 @@
 import mongoose from "mongoose";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
-const session = vi.hoisted(() => ({
-  userId: null as string | null,
-  email: "",
-  verified: true,
-}));
-
-vi.mock("@clerk/nextjs/server", () => ({
-  auth: async () => ({ userId: session.userId }),
-  currentUser: async () =>
-    session.userId && {
-      fullName: "Test User",
-      primaryEmailAddress: {
-        emailAddress: session.email,
-        verification: { status: session.verified ? "verified" : "unverified" },
-      },
-    },
-}));
+vi.mock("@clerk/nextjs/server", async () =>
+  (await import("./session")).clerkServerMock
+);
 
 import { POST } from "@/app/api/searchinput/route";
 import { dbConnect } from "@/lib/dbConnect";
 import { getOwnSearch } from "@/lib/searches";
 import { SearchInput } from "@/model/SearchInput";
 import { User } from "@/model/User";
-
-function signIn(userId: string | null, email = `${userId}@example.test`) {
-  session.userId = userId;
-  session.email = email;
-  session.verified = true;
-}
+import { session, signIn } from "./session";
 
 function ask(body: unknown) {
   return POST(
