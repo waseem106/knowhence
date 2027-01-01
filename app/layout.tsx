@@ -4,7 +4,6 @@ import "./globals.css";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import AppSidebar from "./_components/AppSidebar";
 import { ClerkProvider } from "@clerk/nextjs";
-import Provider from "./provider";
 
 
 const geistSans = Geist({
@@ -35,9 +34,9 @@ export default function RootLayout({
         >
           <SidebarProvider>
             <AppSidebar />
-            <Provider>
+            <div className="flex items-center justify-center w-full">
               {children}
-              </Provider>
+            </div>
           </SidebarProvider>
         </body>
       </html>
