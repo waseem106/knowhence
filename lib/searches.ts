@@ -131,12 +131,22 @@ export async function addTurn(
   return search?.turns.at(-1) ?? null;
 }
 
+/** Text that matches itself in a pattern, whatever signs it contains. */
+const escapePattern = (text: string) =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 /** One page of the signed-in user's searches, most recent first. */
-export async function listOwnSearches(page: number) {
+export async function listOwnSearches(page: number, query = "") {
   const visitor = await getVisitor();
   if (!visitor?.user) return { searches: [], hasMore: false };
 
-  const found = await SearchInput.find(ownerOf(visitor))
+  const pattern = new RegExp(escapePattern(query), "i");
+  const found = await SearchInput.find({
+    ...ownerOf(visitor),
+    ...(query && {
+      $or: [{ searchInput: pattern }, { "turns.question": pattern }],
+    }),
+  })
     .select("searchInput updatedAt turns._id")
     .sort({ updatedAt: -1, _id: -1 })
     .skip((page - 1) * HISTORY_PAGE_SIZE)
@@ -151,4 +161,10 @@ export async function listOwnSearches(page: number) {
     })),
     hasMore: found.length > HISTORY_PAGE_SIZE,
   };
+}
+
+/** Deletes every search of this visitor, signed in or not. */
+export async function deleteOwnSearches() {
+  const visitor = await getVisitor();
+  if (visitor) await SearchInput.deleteMany(ownerOf(visitor));
 }

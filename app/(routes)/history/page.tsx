@@ -1,6 +1,7 @@
 import { Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import ClearHistory from "@/app/_components/ClearHistory";
 import { listOwnSearches } from "@/lib/searches";
 
 export const metadata: Metadata = { title: "History" };
@@ -13,23 +14,56 @@ const dateFormat = new Intl.DateTimeFormat("en", {
 export default async function HistoryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{ page?: string; q?: string | string[] }>;
 }) {
-  const requested = Number((await searchParams).page);
+  const params = await searchParams;
+  const query = (Array.isArray(params.q) ? params.q[0] : (params.q ?? ""))
+    .trim()
+    .slice(0, 200);
+  const requested = Number(params.page);
   const page =
     Number.isSafeInteger(requested) && requested > 0 && requested < 10_000
       ? requested
       : 1;
-  const { searches, hasMore } = await listOwnSearches(page);
+  const { searches, hasMore } = await listOwnSearches(page, query);
+  const pageLink = (number: number) =>
+    `/history?${new URLSearchParams({ ...(query && { q: query }), page: String(number) })}`;
 
   return (
     <main className="mx-auto w-full max-w-4xl space-y-6 px-5 py-8 md:px-9 md:py-12">
-      <h1 className="text-4xl font-extrabold tracking-tight">History</h1>
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-3">
+        <h1 className="text-4xl font-extrabold tracking-tight">History</h1>
+        {searches.length > 0 && !query && <ClearHistory label="Clear all" />}
+      </div>
+      {(searches.length > 0 || query || page > 1) && (
+        <form
+          action="/history"
+          className="flex items-center gap-3.5 rounded-2xl border bg-card px-5 focus-within:border-primary"
+        >
+          <Search aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+          <input
+            type="search"
+            name="q"
+            defaultValue={query}
+            placeholder="Search your history"
+            aria-label="Search your history"
+            maxLength={200}
+            className="h-13 min-w-0 flex-1 font-medium outline-none placeholder:text-muted-foreground"
+          />
+        </form>
+      )}
       {searches.length === 0 ? (
         <p className="text-muted-foreground">
-          {page > 1 ? "There are no older questions. " : "No questions yet. "}
-          <Link href="/" className="font-semibold text-accent-foreground underline">
-            Ask one
+          {query
+            ? `Nothing in your history matches “${query}”. `
+            : page > 1
+              ? "There are no older questions. "
+              : "No questions yet. "}
+          <Link
+            href={query ? "/history" : "/"}
+            className="font-semibold text-accent-foreground underline"
+          >
+            {query ? "Show everything" : "Ask one"}
           </Link>
         </p>
       ) : (
@@ -66,11 +100,11 @@ export default async function HistoryPage({
           className="flex justify-between font-semibold text-accent-foreground"
         >
           {page > 1 ? (
-            <Link href={`/history?page=${page - 1}`}>← Newer</Link>
+            <Link href={pageLink(page - 1)}>← Newer</Link>
           ) : (
             <span />
           )}
-          {hasMore && <Link href={`/history?page=${page + 1}`}>Older →</Link>}
+          {hasMore && <Link href={pageLink(page + 1)}>Older →</Link>}
         </nav>
       )}
     </main>
